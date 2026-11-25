@@ -3,6 +3,7 @@ package com.example.drmayday.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.ColumnTransformer;
+import org.springframework.data.domain.Persistable;
 import java.math.BigDecimal;
 
 @Entity
@@ -12,7 +13,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ChronicVisit {
+public class ChronicVisit implements Persistable<Long> {
     @Id
     @Column(name = "ma_phien_kham", nullable = false) private Long medicalVisitId;
     @Column(name = "loai_benh_an", insertable = false, updatable = false) private String medicalRecordType;
@@ -52,8 +53,28 @@ public class ChronicVisit {
     @Column(name = "phu_vi_tri_khac") private Boolean edemaAtOtherLocation;
     @Column(name = "phu_vi_tri_khac_ghi_ro") private String otherEdemaLocationDescription;
     @Column(name = "phu_ban_tay") private Boolean handEdema;
+    // Hai cột này nằm ở phienkhamman trong sql/init.sql, không phải dauhieusinhton
     @Column(name = "bat_thuong_co_quan_khac") private Boolean otherOrganAbnormality;
     @Column(name = "bat_thuong_co_quan_khac_ghi_ro") private String otherOrganAbnormalityDescription;
+
+    @Transient
+    @Builder.Default
+    private boolean newEntity = true;
+
+    @Override
+    public Long getId() {
+        return medicalVisitId;
+    }
+
+    @Override
+    public boolean isNew() {
+        return newEntity;
+    }
+
+    @PostLoad
+    void markNotNew() {
+        this.newEntity = false;
+    }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumns({
