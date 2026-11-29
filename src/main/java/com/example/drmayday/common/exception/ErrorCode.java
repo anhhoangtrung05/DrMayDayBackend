@@ -52,6 +52,8 @@ public enum ErrorCode {
     DOCTOR_ROLE_REQUIRED("3103", "Yêu cầu quyền bác sĩ", HttpStatus.FORBIDDEN),
     DOCTOR_NOT_ASSIGNED("3105", "Bác sĩ chưa được phân công vào hồ sơ", HttpStatus.BAD_REQUEST),
     CANNOT_ACCESS_ANOTHER_USER_DATA("3106", "Không thể truy cập dữ liệu của người dùng khác", HttpStatus.FORBIDDEN),
+    ROLE_ALREADY_EXISTS("3107", "Tên vai trò đã tồn tại", HttpStatus.CONFLICT),
+    PERMISSION_ALREADY_EXISTS("3108", "Tên quyền hạn đã tồn tại", HttpStatus.CONFLICT),
 
     // 4xxx - Medical record and form builder errors
     MEDICAL_RECORD_NOT_FOUND("4001", "Không tìm thấy hồ sơ bệnh án", HttpStatus.NOT_FOUND),
@@ -67,10 +69,22 @@ public enum ErrorCode {
     UAS7_RECORD_ALREADY_EXISTS_TODAY("5002", "Đã tồn tại bản ghi điểm UAS7 trong ngày hôm nay", HttpStatus.CONFLICT),
     UAS7_SCORE_OUT_OF_RANGE("5003", "Điểm ISS7 hoặc HSS7 nằm ngoài khoảng cho phép (0-3)", HttpStatus.BAD_REQUEST),
     UAS7_NO_ACTIVE_RECORD("5004", "Bệnh nhân không có hồ sơ bệnh án đang hoạt động để ghi điểm UAS7", HttpStatus.BAD_REQUEST),
+    UAS7_CYCLE_NOT_FOUND("5005", "Không tìm thấy chu kỳ theo dõi UAS7", HttpStatus.NOT_FOUND),
+    UAS7_OVERLAPPING_CYCLE("5006", "Đã tồn tại chu kỳ theo dõi UAS7 đang hoạt động bị trùng thời gian", HttpStatus.CONFLICT),
+    UAS7_INVALID_CYCLE_STATUS_TRANSITION("5007", "Chuyển đổi trạng thái chu kỳ UAS7 không hợp lệ", HttpStatus.BAD_REQUEST),
     // 5008 theo đặc tả phiên khám, chưa có trong MÃ LỖI TỔNG HỢP.html (spec 0004)
     EXAM_NOT_FOUND("5008", "Không tìm thấy phiên khám", HttpStatus.NOT_FOUND),
 
-    // 7xxx - Lesion detail errors
+    // 6xxx - Media & attachment errors
+    IMAGE_FILE_REQUIRED("6001", "Tệp hình ảnh là bắt buộc", HttpStatus.BAD_REQUEST),
+    FILE_SIZE_EXCEEDS_LIMIT("6003", "Dung lượng tệp vượt quá giới hạn", HttpStatus.PAYLOAD_TOO_LARGE),
+    ATTACHMENT_NOT_FOUND("6005", "Không tìm thấy tệp đính kèm", HttpStatus.NOT_FOUND),
+    ATTACHMENT_IN_USE("6007", "Tệp đính kèm đang được sử dụng bởi ảnh tổn thương", HttpStatus.CONFLICT),
+
+    // 7xxx - Lesion tracking & detail errors
+    LESION_EPISODE_NOT_FOUND("7001", "Không tìm thấy đợt tổn thương da", HttpStatus.NOT_FOUND),
+    LESION_NAME_CANNOT_BE_EMPTY("7004", "Tên đợt tổn thương không được để trống", HttpStatus.BAD_REQUEST),
+    EPISODE_HAS_CHILD_DATA("7009", "Đợt tổn thương vẫn còn vị trí hoặc hình ảnh đính kèm", HttpStatus.CONFLICT),
     LESION_DETAIL_NOT_FOUND("7010", "Không tìm thấy chi tiết tổn thương", HttpStatus.NOT_FOUND),
 
     // 80xx - Prescription errors
