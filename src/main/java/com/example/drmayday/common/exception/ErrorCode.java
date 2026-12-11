@@ -115,6 +115,11 @@ public enum ErrorCode {
     TEST_TYPE_IN_USE("8303", "Loại nghiệm pháp đang được kết quả test tham chiếu", HttpStatus.CONFLICT),
     STIMULATION_TEST_RESULT_NOT_FOUND("8304", "Không tìm thấy dòng kết quả test kích thích", HttpStatus.NOT_FOUND),
 
+    // 84xx - Triage & red-flag screening errors
+    RED_ALERT_SCREENING_NOT_FOUND("8401", "Không tìm thấy lượt sàng lọc báo động đỏ", HttpStatus.NOT_FOUND),
+    RED_ALERT_ALREADY_ATTACHED("8402", "Lượt sàng lọc báo động đỏ đã được gắn cho bệnh nhân khác", HttpStatus.CONFLICT),
+    RED_ALERT_NO_ANAPHYLAXIS_RISK("8403", "Lượt sàng lọc không có nguy cơ phản vệ nên không thể ghi nhận gọi cấp cứu", HttpStatus.BAD_REQUEST),
+
     // 9xxx - General system errors
     INTERNAL_SERVER_ERROR("9999", "Lỗi hệ thống nội bộ", HttpStatus.INTERNAL_SERVER_ERROR);
 

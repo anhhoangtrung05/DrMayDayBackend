@@ -61,3 +61,6 @@ app:
       secret-key: ${MINIO_SECRET_KEY:}
       bucket: ${MINIO_BUCKET:drmayday}
       public-url-prefix: ${MINIO_PUBLIC_URL_PREFIX:http://localhost:9000/drmayday}
+  triage:
+    questionnaire-version: ${TRIAGE_QUESTIONNAIRE_VERSION:APP_GD1_V1}
+    default-emergency-phone: ${TRIAGE_DEFAULT_EMERGENCY_PHONE:115}
