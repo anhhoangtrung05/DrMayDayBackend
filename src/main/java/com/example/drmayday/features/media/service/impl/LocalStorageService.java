@@ -64,7 +64,7 @@ public class LocalStorageService implements StorageService {
             }
         } catch (IOException e) {
             log.error("Failed to store file {}: {}", destinationFile, e.getMessage(), e);
-            throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Không thể lưu tệp lên hệ thống lưu trữ");
+            throw new AppException(ErrorCode.UPLOAD_FILE_FAILED, "Không thể lưu tệp lên hệ thống lưu trữ");
         }
 
         String contentType = file.getContentType();

@@ -5,9 +5,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +38,11 @@ class GlobalExceptionHandlerTest {
         String echo(@RequestBody Body body) {
             return "ok";
         }
+
+        @GetMapping("/db-fail")
+        String dbFail() {
+            throw new DataAccessResourceFailureException("Simulated connection refused");
+        }
     }
 
     static class Body {
@@ -55,40 +62,73 @@ class GlobalExceptionHandlerTest {
     class UnreadableBody {
 
         @Test
-        @DisplayName("[Unhappy Path] Field sai kiểu trả về 2002 kèm tên field")
+        @DisplayName("[Unhappy Path] Field sai kiểu trả về 1003 và chi tiết tên field trong data")
         void topLevelFieldWrongType() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON).content("{\"chi_so\": \"cao\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"))
-                    .andExpect(jsonPath("$.message").value("Giá trị của trường chi_so không đúng kiểu dữ liệu"));
+                    .andExpect(jsonPath("$.code").value("1003"))
+                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
+                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
+                    .andExpect(jsonPath("$.data.detail").value("Giá trị của trường chi_so không đúng kiểu dữ liệu"));
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Field lồng trong danh sách sai kiểu trả về đường dẫn đầy đủ")
+        @DisplayName("[Unhappy Path] Field lồng trong danh sách sai kiểu trả về đường dẫn đầy đủ trong data.detail")
         void nestedFieldWrongType() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"items\": [{\"so_luong\": 1}, {\"so_luong\": \"hai\"}]}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"))
-                    .andExpect(jsonPath("$.message").value("Giá trị của trường items[1].so_luong không đúng kiểu dữ liệu"));
+                    .andExpect(jsonPath("$.code").value("1003"))
+                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
+                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
+                    .andExpect(jsonPath("$.data.detail").value("Giá trị của trường items[1].so_luong không đúng kiểu dữ liệu"));
         }
 
         @Test
-        @DisplayName("[Unhappy Path] JSON sai cú pháp trả về 2003 và báo JSON không hợp lệ")
+        @DisplayName("[Unhappy Path] JSON sai cú pháp trả về 1004 và chi tiết JSON không hợp lệ")
         void malformedJson() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON).content("{\"chi_so\": "))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"))
-                    .andExpect(jsonPath("$.message").value("Nội dung request body không phải JSON hợp lệ"));
+                    .andExpect(jsonPath("$.code").value("1004"))
+                    .andExpect(jsonPath("$.message").value("Parameter value is invalid."))
+                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_VALUE"))
+                    .andExpect(jsonPath("$.data.detail").value("Nội dung request body không phải JSON hợp lệ"));
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Thiếu request body trả về 2003 và báo thiếu body")
+        @DisplayName("[Unhappy Path] Thiếu request body trả về 1004 và chi tiết thiếu body")
         void missingBody() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"))
-                    .andExpect(jsonPath("$.message").value("Thiếu hoặc không đọc được nội dung request body"));
+                    .andExpect(jsonPath("$.code").value("1004"))
+                    .andExpect(jsonPath("$.message").value("Parameter value is invalid."))
+                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_VALUE"))
+                    .andExpect(jsonPath("$.data.detail").value("Thiếu hoặc không đọc được nội dung request body"));
+        }
+    }
+
+    @Nested
+    @DisplayName("handleMethodAndDatabaseExceptions")
+    class MethodAndDatabaseExceptions {
+
+        @Test
+        @DisplayName("[Unhappy Path] Sai phương thức HTTP trả về 9997 Method is invalid")
+        void methodNotSupported() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/echo"))
+                    .andExpect(status().isMethodNotAllowed())
+                    .andExpect(jsonPath("$.code").value("9997"))
+                    .andExpect(jsonPath("$.message").value("Method is invalid"))
+                    .andExpect(jsonPath("$.data.error_key").value("METHOD_INVALID"));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Lỗi mất kết nối CSDL trả về 1001 Can not connect to DB.")
+        void databaseConnectionFailure() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/db-fail"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Can not connect to DB."))
+                    .andExpect(jsonPath("$.data.error_key").value("CANNOT_CONNECT_TO_DB"));
         }
     }
 }

@@ -86,7 +86,7 @@ class BranchControllerTest {
                                     {"branch_name":"North clinic","address":"1 Main Street","phone_number":"0123456789"}
                                     """))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.branch_id").value(7))
                     .andExpect(jsonPath("$.data.branch_name").value("North clinic"))
                     .andExpect(jsonPath("$.data.is_active").value(true));
@@ -98,7 +98,7 @@ class BranchControllerTest {
             mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"address\":\"1 Main Street\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
             verify(branchService, never()).createBranch(any());
         }
 
@@ -150,7 +150,7 @@ class BranchControllerTest {
         void getListBranches_invalidActive_returnsBadRequest() throws Exception {
             mockMvc.perform(get(BASE_URL).param("is_active", "not-boolean"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
 
         @Test
@@ -186,7 +186,7 @@ class BranchControllerTest {
 
             mockMvc.perform(get(BASE_URL + "/404"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3020"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test
@@ -222,7 +222,7 @@ class BranchControllerTest {
 
             mockMvc.perform(put(BASE_URL + "/7").contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
 
         @Test
@@ -258,7 +258,7 @@ class BranchControllerTest {
 
             mockMvc.perform(delete(BASE_URL + "/7"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("2102"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
 
         @Test

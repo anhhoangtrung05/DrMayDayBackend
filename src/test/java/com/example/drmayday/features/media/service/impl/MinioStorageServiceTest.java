@@ -70,14 +70,15 @@ class MinioStorageServiceTest {
 
         @Test
         @DisplayName("[Exception Path] Reports an upload failure")
-        void store_minioFailure_throwsInternalError() throws Exception {
+        void store_minioFailure_throwsUploadFileFailed() throws Exception {
             MinioClient client = mock(MinioClient.class);
             doThrow(new IOException("storage unavailable")).when(client).putObject(any(PutObjectArgs.class));
             MockMultipartFile file = new MockMultipartFile("file", "lesion.jpg", "image/jpeg", new byte[]{1});
 
             AppException error = assertThrows(AppException.class, () -> service(client).store(file));
 
-            assertEquals(ErrorCode.INTERNAL_SERVER_ERROR, error.getErrorCode());
+            assertEquals(ErrorCode.UPLOAD_FILE_FAILED, error.getErrorCode());
+            assertEquals("1007", error.getErrorCode().getCode());
         }
     }
 
