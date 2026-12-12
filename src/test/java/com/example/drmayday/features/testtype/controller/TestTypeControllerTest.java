@@ -70,7 +70,7 @@ class TestTypeControllerTest {
                                      "standard_duration":15.5}
                                     """))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.test_type_id").value(10))
                     .andExpect(jsonPath("$.data.test_type_name").value("Pressure test"))
                     .andExpect(jsonPath("$.data.procedure_method").value("Weight suspension"))
@@ -88,7 +88,7 @@ class TestTypeControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"test_type_name\":\"Pressure test\"}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("3023"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
 
         @Test
@@ -99,7 +99,7 @@ class TestTypeControllerTest {
 
             mockMvc.perform(post("/api/v1/test-types"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
 
         @Test
@@ -109,7 +109,7 @@ class TestTypeControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"test_type_name\":\"Pressure test\",\"standard_duration\":\"fast\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
     }
 
@@ -168,7 +168,7 @@ class TestTypeControllerTest {
 
             mockMvc.perform(get("/api/v1/test-types/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("8301"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test
@@ -176,7 +176,7 @@ class TestTypeControllerTest {
         void getTestType_nonNumericId_returnsBadRequest() throws Exception {
             mockMvc.perform(get("/api/v1/test-types/not-a-number"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
     }
 
@@ -212,7 +212,7 @@ class TestTypeControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"test_type_name\":\"Existing test\"}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("3023"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
     }
 
@@ -238,7 +238,7 @@ class TestTypeControllerTest {
 
             mockMvc.perform(delete("/api/v1/test-types/1"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("8303"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
     }
 

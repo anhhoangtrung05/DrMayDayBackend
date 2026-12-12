@@ -137,7 +137,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """.formatted(sessionId)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.has_anaphylaxis_risk").value(true))
                     .andExpect(jsonPath("$.data.routing_result").value("NGUY_CO_PHAN_VE"))
                     .andExpect(jsonPath("$.data.patient_id").value(nullValue()))
@@ -196,7 +196,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """.formatted(sessionId)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.has_anaphylaxis_risk").value(false))
                     .andExpect(jsonPath("$.data.routing_result").value("CHUYEN_BUOC_1"));
 
@@ -258,7 +258,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """.formatted(sessionId)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.has_anaphylaxis_risk").value(true));
 
             mockMvc.perform(put(BASE + "/{session_id}/emergency-call", sessionId)
@@ -292,7 +292,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """.formatted(sessionId)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"));
+                    .andExpect(jsonPath("$.code").value("1000"));
 
             mockMvc.perform(post(BASE)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -346,10 +346,10 @@ class RedFlagScreeningApiIntegrationTest {
             // Unauthenticated -> 401 (3003)
             mockMvc.perform(post(BASE + "/{session_id}/attach-patient", sessionId))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("3003"));
+                    .andExpect(jsonPath("$.code").value("9998"));
             mockMvc.perform(get(BASE))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("3003"));
+                    .andExpect(jsonPath("$.code").value("9998"));
 
             // Staff cannot call attach-patient -> 403
             mockMvc.perform(post(BASE + "/{session_id}/attach-patient", sessionId)
@@ -374,14 +374,14 @@ class RedFlagScreeningApiIntegrationTest {
             mockMvc.perform(post(BASE + "/{session_id}/attach-patient", sessionId)
                             .header("Authorization", "Bearer " + otherPatientToken))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("8402"));
+                    .andExpect(jsonPath("$.code").value("1010"));
 
             // Patient trying to query another patient_id -> 403 (3106)
             mockMvc.perform(get(BASE)
                             .header("Authorization", "Bearer " + patientToken)
                             .param("patient_id", String.valueOf(otherPatientId)))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("3106"));
+                    .andExpect(jsonPath("$.code").value("1009"));
         }
 
         @Test
@@ -454,7 +454,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """.formatted(UUID.randomUUID())))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
 
             UUID safeSession = UUID.randomUUID();
             mockMvc.perform(post(BASE)
@@ -480,7 +480,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("8403"));
+                    .andExpect(jsonPath("$.code").value("1004"));
 
             mockMvc.perform(put(BASE + "/{session_id}/emergency-call", UUID.randomUUID())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -491,7 +491,7 @@ class RedFlagScreeningApiIntegrationTest {
                                     }
                                     """))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("8401"));
+                    .andExpect(jsonPath("$.code").value("9992"));
 
             assertTrue(true);
         }

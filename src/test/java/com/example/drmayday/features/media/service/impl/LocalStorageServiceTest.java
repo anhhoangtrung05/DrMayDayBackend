@@ -8,10 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LocalStorageServiceTest {
 
@@ -96,5 +99,21 @@ class LocalStorageServiceTest {
         AppException error = assertThrows(AppException.class, () -> service.delete("/"));
 
         assertEquals(ErrorCode.INVALID_PARAMETER_VALUE, error.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("[Exception Path] Lỗi đọc/ghi tệp khi lưu trả về mã UPLOAD_FILE_FAILED (1007)")
+    void store_ioFailure_throwsUploadFileFailed() throws Exception {
+        LocalStorageService service = new LocalStorageService(tempDir.toString(), "http://localhost:9000/drmayday/attachments");
+        org.springframework.web.multipart.MultipartFile brokenFile =
+                mock(org.springframework.web.multipart.MultipartFile.class);
+        when(brokenFile.isEmpty()).thenReturn(false);
+        when(brokenFile.getOriginalFilename()).thenReturn("broken.jpg");
+        when(brokenFile.getInputStream()).thenThrow(new IOException("Disk write failure"));
+
+        AppException error = assertThrows(AppException.class, () -> service.store(brokenFile));
+
+        assertEquals(ErrorCode.UPLOAD_FILE_FAILED, error.getErrorCode());
+        assertEquals("1007", error.getErrorCode().getCode());
     }
 }

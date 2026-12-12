@@ -137,7 +137,7 @@ class RedFlagScreeningControllerTest {
                                     }
                                     """.formatted(sessionId)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.screening_id").value(12))
                     .andExpect(jsonPath("$.data.has_anaphylaxis_risk").value(true))
                     .andExpect(jsonPath("$.data.routing_result").value("NGUY_CO_PHAN_VE"))
@@ -168,13 +168,13 @@ class RedFlagScreeningControllerTest {
 
             mockMvc.perform(post(BASE_URL))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
 
             mockMvc.perform(post(BASE_URL)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"has_breathing_difficulty\":\"not-a-bool\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
     }
 
@@ -215,7 +215,7 @@ class RedFlagScreeningControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"confirmed_emergency_call\":true,\"emergency_call_button_pressed\":false}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("8401"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -246,7 +246,7 @@ class RedFlagScreeningControllerTest {
 
             mockMvc.perform(post(BASE_URL + "/{session_id}/attach-patient", sessionId))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("8402"));
+                    .andExpect(jsonPath("$.code").value("1010"));
         }
     }
 
@@ -276,7 +276,7 @@ class RedFlagScreeningControllerTest {
             mockMvc.perform(get(BASE_URL)
                             .param("has_anaphylaxis_risk", "not-a-boolean"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
     }
 }

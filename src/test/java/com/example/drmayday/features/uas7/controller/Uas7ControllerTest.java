@@ -90,7 +90,7 @@ class Uas7ControllerTest {
 
             mockMvc.perform(get("/api/v1/uas7-scores/eligibility"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("5004"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -119,7 +119,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\":20,\"hss_score\":2,\"iss_score\":3,\"date\":\"2026-11-20\",\"medication_adherence_status\":\"DUNG_DEU\"}"))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.uas7_id").value("101"))
                     .andExpect(jsonPath("$.data.total_score").value(5))
                     .andExpect(jsonPath("$.data.cycle_day_number").value(1));
@@ -135,7 +135,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\":20,\"hss_score\":2,\"iss_score\":5}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("5003"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
 
         @Test
@@ -148,7 +148,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\":20,\"hss_score\":2,\"iss_score\":3}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("5002"));
+                    .andExpect(jsonPath("$.code").value("1010"));
         }
     }
 
@@ -193,7 +193,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"iss_score\":2}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("2006"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test
@@ -203,7 +203,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"iss_score\":2}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
 
         @Test
@@ -249,7 +249,7 @@ class Uas7ControllerTest {
             mockMvc.perform(get("/api/v1/uas7-scores/patient/2")
                             .param("from_date", "20-11-2026"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
         }
     }
 
@@ -274,7 +274,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"start_date\":\"2026-10-20\"}"))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.cycle_id").value("30"))
                     .andExpect(jsonPath("$.data.end_date").value("2026-10-26"));
         }
@@ -289,7 +289,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"start_date\":\"2026-10-20\"}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("5006"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
     }
 
@@ -342,7 +342,7 @@ class Uas7ControllerTest {
 
             mockMvc.perform(get("/api/v1/uas7-cycles/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("5005"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -380,7 +380,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"cycle_status\":\"DANG_THEO_DOI\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("5007"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 }

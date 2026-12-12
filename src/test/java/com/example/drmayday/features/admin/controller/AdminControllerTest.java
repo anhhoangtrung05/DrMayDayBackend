@@ -70,7 +70,7 @@ class AdminControllerTest {
                                      "date_of_birth":"1990-01-02","gender":"Nam","street_address":"Số 1"}
                                     """))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.message").value("Created successfully"))
                     .andExpect(jsonPath("$.data.person_id").value(17))
                     .andExpect(jsonPath("$.data.street_address").value("Số 1"));
@@ -111,7 +111,7 @@ class AdminControllerTest {
 
             mockMvc.perform(get("/api/v1/admin/persons/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3014"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -153,7 +153,7 @@ class AdminControllerTest {
                                      "password":"Password123@","is_active":true}
                                     """))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.message").value("Created successfully"))
                     .andExpect(jsonPath("$.data.user_id").value(3))
                     .andExpect(jsonPath("$.data.password").doesNotExist());
@@ -166,7 +166,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":17,\"role_id\":2}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
     }
 
@@ -242,7 +242,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
     }
 
@@ -270,7 +270,7 @@ class AdminControllerTest {
 
             mockMvc.perform(delete("/api/v1/admin/users/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3007"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -350,7 +350,7 @@ class AdminControllerTest {
 
             mockMvc.perform(get("/api/v1/admin/patients/17"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3009"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -379,7 +379,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
     }
 

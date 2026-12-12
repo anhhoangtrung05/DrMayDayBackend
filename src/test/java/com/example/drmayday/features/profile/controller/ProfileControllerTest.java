@@ -110,7 +110,7 @@ class ProfileControllerTest {
         void getPersonProfile_missingAuthentication_returnsUnauthorized() throws Exception {
             mockMvc.perform(get(BASE_URL + "/person"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("3003"));
+                    .andExpect(jsonPath("$.code").value("9998"));
 
             verify(profileService, never()).getPersonProfile(any());
         }
@@ -123,8 +123,9 @@ class ProfileControllerTest {
 
             mockMvc.perform(get(BASE_URL + "/person").with(user(testUser())))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3007"))
-                    .andExpect(jsonPath("$.data").doesNotExist());
+                    .andExpect(jsonPath("$.code").value("9992"))
+                    .andExpect(jsonPath("$.message").value("Object is not existed"))
+                    .andExpect(jsonPath("$.data.error_key").value("USER_ACCOUNT_NOT_FOUND"));
         }
     }
 
@@ -193,7 +194,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"phone_number\":\"123\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2004"));
+                    .andExpect(jsonPath("$.code").value("1004"));
 
             verify(profileService, never()).updatePersonProfile(
                     any(), any(UpdatePersonProfileRequest.class));
@@ -207,7 +208,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"date_of_birth\":\"not-a-date\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"));
+                    .andExpect(jsonPath("$.code").value("1003"));
 
             verify(profileService, never()).updatePersonProfile(
                     any(), any(UpdatePersonProfileRequest.class));
@@ -221,7 +222,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"date_of_birth\":\"2999-01-01\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"));
+                    .andExpect(jsonPath("$.code").value("1004"));
 
             verify(profileService, never()).updatePersonProfile(
                     any(), any(UpdatePersonProfileRequest.class));
@@ -271,7 +272,7 @@ class ProfileControllerTest {
         void getPatientProfile_missingAuthentication_returnsUnauthorized() throws Exception {
             mockMvc.perform(get(BASE_URL + "/patient"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("3003"));
+                    .andExpect(jsonPath("$.code").value("9998"));
 
             verify(profileService, never()).getPatientProfile(any());
         }
@@ -284,7 +285,7 @@ class ProfileControllerTest {
 
             mockMvc.perform(get(BASE_URL + "/patient").with(user(testUser())))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3009"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -353,7 +354,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":9,\"occupation\":\"Unknown\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"));
+                    .andExpect(jsonPath("$.code").value("1004"));
 
             verify(profileService, never()).updatePatientProfile(
                     any(), any(UpdatePatientProfileRequest.class));
@@ -367,7 +368,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"ethnicity\":\"Tày\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
 
         @Test
@@ -408,7 +409,7 @@ class ProfileControllerTest {
         void getEmployeeProfile_missingAuthentication_returnsUnauthorized() throws Exception {
             mockMvc.perform(get(BASE_URL + "/employee"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("3003"));
+                    .andExpect(jsonPath("$.code").value("9998"));
 
             verify(profileService, never()).getEmployeeProfile(any());
         }
@@ -421,7 +422,7 @@ class ProfileControllerTest {
 
             mockMvc.perform(get(BASE_URL + "/employee").with(user(testUser())))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3010"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -459,7 +460,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":9}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
 
             verify(profileService, never()).updateEmployeeProfile(
                     any(), any(UpdateEmployeeProfileRequest.class));
@@ -476,7 +477,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":9,\"branch_id\":999}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3020"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test

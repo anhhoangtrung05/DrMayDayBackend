@@ -63,7 +63,7 @@ class RoleControllerTest {
             mockMvc.perform(post("/api/v1/roles").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"role_name\":\"nurse\",\"display_name\":\"Nurse\"}"))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.role_id").value(5));
         }
 
@@ -73,7 +73,7 @@ class RoleControllerTest {
             mockMvc.perform(post("/api/v1/roles").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"role_name\":\"nurse\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
     }
 
@@ -140,7 +140,7 @@ class RoleControllerTest {
                     .when(roleService).deleteRole(1L);
             mockMvc.perform(delete("/api/v1/roles/1"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("3109"));
+                    .andExpect(jsonPath("$.code").value("9996"));
             verify(roleService).deleteRole(1L);
         }
     }

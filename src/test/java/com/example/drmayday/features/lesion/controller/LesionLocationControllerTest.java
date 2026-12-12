@@ -65,7 +65,7 @@ class LesionLocationControllerTest {
             mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"episode_id\":\"11\",\"body_location\":\"Arm\"}"))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.location_id").value(31))
                     .andExpect(jsonPath("$.data.episode_id").value(11))
                     .andExpect(jsonPath("$.data.related_medicine_name").doesNotExist());
@@ -79,7 +79,7 @@ class LesionLocationControllerTest {
 
             mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
             // any() also matches null, so pin that the service really gets an object
             verify(service).createLesionLocation(notNull());
         }
@@ -89,7 +89,7 @@ class LesionLocationControllerTest {
         void createLesionLocation_malformedJson_returnsBadRequest() throws Exception {
             mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("{bad"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
 
         @Test
@@ -98,8 +98,10 @@ class LesionLocationControllerTest {
             mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"episode_id\":\"11\",\"onset_at\":\"yesterday\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2002"))
-                    .andExpect(jsonPath("$.message")
+                    .andExpect(jsonPath("$.code").value("1003"))
+                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
+                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
+                    .andExpect(jsonPath("$.data.detail")
                             .value("Giá trị của trường onset_at không đúng kiểu dữ liệu"));
         }
     }
@@ -127,7 +129,7 @@ class LesionLocationControllerTest {
 
             mockMvc.perform(get(BASE))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
         }
     }
 
@@ -165,7 +167,7 @@ class LesionLocationControllerTest {
         void editLesionLocation_malformedJson_returnsBadRequest() throws Exception {
             mockMvc.perform(put(BASE + "/31").contentType(MediaType.APPLICATION_JSON).content("{bad"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2003"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
 
         @Test
@@ -176,7 +178,7 @@ class LesionLocationControllerTest {
 
             mockMvc.perform(put(BASE + "/31").contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("7002"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
     }
 
@@ -203,7 +205,7 @@ class LesionLocationControllerTest {
 
             mockMvc.perform(delete(BASE + "/31"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("7009"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
     }
 }

@@ -65,7 +65,7 @@ public class MinioStorageService implements StorageService {
                     .build());
         } catch (MinioException | IOException | InvalidKeyException | NoSuchAlgorithmException ex) {
             log.error("Failed to store media object in MinIO bucket {}", bucket, ex);
-            throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Không thể lưu tệp lên MinIO");
+            throw new AppException(ErrorCode.UPLOAD_FILE_FAILED, "Không thể lưu tệp lên MinIO");
         }
 
         return new StoredFile(

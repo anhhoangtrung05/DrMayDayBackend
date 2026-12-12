@@ -1,6 +1,7 @@
 package com.example.drmayday.features.security;
 
 import com.example.drmayday.common.dto.BaseResponse;
+import com.example.drmayday.common.dto.ErrorDetail;
 import com.example.drmayday.common.exception.ErrorCode;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -71,19 +72,23 @@ public class SecurityConfig {
             Object authEx = request.getAttribute("AUTH_EXCEPTION");
 
             ErrorCode errorCode;
+            String detail;
             if (authEx instanceof com.example.drmayday.common.exception.AppException appEx) {
                 errorCode = appEx.getErrorCode();
+                detail = appEx.getMessage();
             } else if (authHeader == null || authHeader.isBlank()) {
                 errorCode = ErrorCode.USER_NOT_AUTHENTICATED;
+                detail = errorCode.getMessage();
             } else {
                 errorCode = ErrorCode.TOKEN_INVALID;
+                detail = errorCode.getMessage();
             }
 
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");
 
-            BaseResponse<Void> baseResponse = BaseResponse.error(errorCode.getCode(), errorCode.getMessage());
+            BaseResponse<ErrorDetail> baseResponse = BaseResponse.error(errorCode, detail);
             response.getWriter().write(objectMapper.writeValueAsString(baseResponse));
         };
     }
@@ -95,10 +100,7 @@ public class SecurityConfig {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");
 
-            BaseResponse<Void> baseResponse = BaseResponse.error(
-                    ErrorCode.ADMIN_ROLE_REQUIRED.getCode(),
-                    ErrorCode.ADMIN_ROLE_REQUIRED.getMessage()
-            );
+            BaseResponse<ErrorDetail> baseResponse = BaseResponse.error(ErrorCode.ADMIN_ROLE_REQUIRED);
             response.getWriter().write(objectMapper.writeValueAsString(baseResponse));
         };
     }

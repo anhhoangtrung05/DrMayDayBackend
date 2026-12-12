@@ -94,7 +94,7 @@ class ClinicControllerTest {
         void createClinic_missingName_returnsBadRequest() throws Exception {
             mockMvc.perform(post(BRANCH_CLINICS_URL).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
             verify(clinicService, never()).createClinic(org.mockito.ArgumentMatchers.anyLong(), any());
         }
 
@@ -107,7 +107,7 @@ class ClinicControllerTest {
             mockMvc.perform(post(BRANCH_CLINICS_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"clinic_name\":\"Clinic A\"}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("2104"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
 
         @Test
@@ -155,7 +155,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(get(BRANCH_CLINICS_URL))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3020"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test
@@ -190,7 +190,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(get(CLINIC_URL))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("3019"));
+                    .andExpect(jsonPath("$.code").value("9992"));
         }
 
         @Test
@@ -224,7 +224,7 @@ class ClinicControllerTest {
         void updateClinic_missingName_returnsBadRequest() throws Exception {
             mockMvc.perform(put(CLINIC_URL).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("2001"));
+                    .andExpect(jsonPath("$.code").value("1002"));
             verify(clinicService, never()).updateClinic(org.mockito.ArgumentMatchers.anyLong(), any());
         }
 
@@ -237,7 +237,7 @@ class ClinicControllerTest {
             mockMvc.perform(put(CLINIC_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"clinic_name\":\"Clinic A\"}"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("2104"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
 
         @Test
@@ -272,7 +272,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(delete(CLINIC_URL))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("2105"));
+                    .andExpect(jsonPath("$.code").value("9996"));
         }
 
         @Test
