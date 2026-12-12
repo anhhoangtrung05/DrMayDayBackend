@@ -119,7 +119,7 @@ class ClinicControllerTest {
             mockMvc.perform(post(BRANCH_CLINICS_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"clinic_name\":\"Clinic A\"}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -165,7 +165,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(get(BRANCH_CLINICS_URL))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -200,7 +200,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(get(CLINIC_URL))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -249,7 +249,7 @@ class ClinicControllerTest {
             mockMvc.perform(put(CLINIC_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"clinic_name\":\"Clinic B\"}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -282,7 +282,7 @@ class ClinicControllerTest {
 
             mockMvc.perform(delete(CLINIC_URL))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 }

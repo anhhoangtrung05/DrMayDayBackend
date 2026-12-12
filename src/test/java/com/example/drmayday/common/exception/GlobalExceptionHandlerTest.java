@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +44,22 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/db-fail")
         String dbFail() {
             throw new DataAccessResourceFailureException("Simulated connection refused");
+        }
+
+        @GetMapping("/sql-fail")
+        String sqlFail() {
+            throw new BadSqlGrammarException("query", "SELECT * FROM missing_table",
+                    new java.sql.SQLException("relation does not exist", "42P01"));
+        }
+
+        @GetMapping("/unknown-fail")
+        String unknownFail() {
+            throw new IllegalStateException("Unexpected runtime state");
+        }
+
+        @GetMapping("/internal-fail")
+        String internalFail() {
+            throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -129,6 +147,40 @@ class GlobalExceptionHandlerTest {
                     .andExpect(jsonPath("$.code").value("1001"))
                     .andExpect(jsonPath("$.message").value("Can not connect to DB."))
                     .andExpect(jsonPath("$.data.error_key").value("CANNOT_CONNECT_TO_DB"));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Lỗi SQL bất ngờ fallback về 1005 Unknown error.")
+        void unexpectedSqlFailure() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/sql-fail"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("1005"))
+                    .andExpect(jsonPath("$.message").value("Unknown error."))
+                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
+                    .andExpect(jsonPath("$.data.detail").value(
+                            matchesPattern("^Lỗi xử lý dữ liệu không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Ngoại lệ chưa xử lý fallback về 1005 Unknown error.")
+        void unhandledRuntimeFailure() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/unknown-fail"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("1005"))
+                    .andExpect(jsonPath("$.message").value("Unknown error."))
+                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
+                    .andExpect(jsonPath("$.data.detail").value(
+                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] AppException INTERNAL_SERVER_ERROR giữ nguyên 9999 Exception error.")
+        void explicitInternalError() throws Exception {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/internal-fail"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("9999"))
+                    .andExpect(jsonPath("$.message").value("Exception error."))
+                    .andExpect(jsonPath("$.data.error_key").value("INTERNAL_SERVER_ERROR"));
         }
     }
 }

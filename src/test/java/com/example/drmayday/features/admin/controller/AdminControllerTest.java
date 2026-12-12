@@ -194,6 +194,19 @@ class AdminControllerTest {
                     .andExpect(jsonPath("$.data.page").value(2))
                     .andExpect(jsonPath("$.data.total_pages").value(2));
         }
+
+        @Test
+        @DisplayName("[Alternate Path] Danh sách người dùng trang > 1 rỗng trả về mã 9994")
+        void listUsers_pastEndPage_returnsNoDataCode() throws Exception {
+            when(adminService.listUsers(null, null, null, 3, 20))
+                    .thenReturn(new AdminPageResponse<>(List.of(), 3, 20, 5, 1));
+
+            mockMvc.perform(get("/api/v1/admin/users").param("page", "3").param("page_size", "20"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("9994"))
+                    .andExpect(jsonPath("$.message").value("No Data or end of list data"))
+                    .andExpect(jsonPath("$.data.items").isEmpty());
+        }
     }
 
     @Nested

@@ -239,7 +239,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"full_name\":\"Updated Person\"}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -382,7 +382,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":9,\"ethnicity\":\"Tày\"}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -491,7 +491,7 @@ class ProfileControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":9,\"branch_id\":3}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 

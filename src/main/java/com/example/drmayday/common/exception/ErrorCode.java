@@ -70,7 +70,7 @@ public enum ErrorCode {
     // UAS7 score errors
     UAS7_RECORD_ALREADY_EXISTS_TODAY(StandardResponseCode.ACTION_DONE_PREVIOUSLY, "Đã tồn tại bản ghi điểm UAS7 trong ngày hôm nay", HttpStatus.CONFLICT),
     UAS7_SCORE_OUT_OF_RANGE(StandardResponseCode.PARAMETER_VALUE_INVALID, "Điểm ISS7 hoặc HSS7 nằm ngoài khoảng cho phép (0-3)", HttpStatus.BAD_REQUEST),
-    UAS7_NO_ACTIVE_RECORD(StandardResponseCode.PARAMETER_VALUE_INVALID, "Bệnh nhân không có hồ sơ bệnh án đang hoạt động để ghi điểm UAS7", HttpStatus.BAD_REQUEST),
+    UAS7_NO_ACTIVE_RECORD(StandardResponseCode.NO_DATA_OR_END_OF_LIST, "Bệnh nhân không có hồ sơ bệnh án đang hoạt động để ghi điểm UAS7", HttpStatus.BAD_REQUEST),
     UAS7_CYCLE_NOT_FOUND(StandardResponseCode.OBJECT_NOT_EXISTED, "Không tìm thấy chu kỳ theo dõi UAS7", HttpStatus.NOT_FOUND),
     UAS7_OVERLAPPING_CYCLE(StandardResponseCode.USER_EXISTED, "Đã tồn tại chu kỳ theo dõi UAS7 đang hoạt động bị trùng thời gian", HttpStatus.CONFLICT),
     UAS7_INVALID_CYCLE_STATUS_TRANSITION(StandardResponseCode.PARAMETER_VALUE_INVALID, "Chuyển đổi trạng thái chu kỳ UAS7 không hợp lệ", HttpStatus.BAD_REQUEST),

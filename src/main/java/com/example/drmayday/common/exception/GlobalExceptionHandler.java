@@ -4,6 +4,7 @@ import com.example.drmayday.common.dto.BaseResponse;
 import com.example.drmayday.common.dto.ErrorDetail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+import java.sql.SQLException;
+import java.util.UUID;
 
 /**
  * Centralized exception handler that standardizes error responses across the system.
@@ -202,10 +206,25 @@ public class GlobalExceptionHandler {
                 .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER));
     }
 
+    @ExceptionHandler({DataAccessException.class, SQLException.class})
+    public ResponseEntity<BaseResponse<ErrorDetail>> handleUnexpectedDatabaseException(Exception ex) {
+        String traceId = newTraceId();
+        log.error("Unexpected database/SQL exception [traceId={}]: ", traceId, ex);
+        return ResponseEntity.status(ErrorCode.UNKNOWN_ERROR.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR,
+                        "Lỗi xử lý dữ liệu không xác định (Mã tra cứu: " + traceId + ")"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<BaseResponse<ErrorDetail>> handleGeneralException(Exception ex) {
-        log.error("Unhandled system exception: ", ex);
-        return ResponseEntity.status(ErrorCode.INTERNAL_SERVER_ERROR.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.INTERNAL_SERVER_ERROR));
+        String traceId = newTraceId();
+        log.error("Unhandled system exception [traceId={}]: ", traceId, ex);
+        return ResponseEntity.status(ErrorCode.UNKNOWN_ERROR.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR,
+                        ErrorCode.UNKNOWN_ERROR.getMessage() + " (Mã tra cứu: " + traceId + ")"));
+    }
+
+    private static String newTraceId() {
+        return UUID.randomUUID().toString().substring(0, 8);
     }
 }
