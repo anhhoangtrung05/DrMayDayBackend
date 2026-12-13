@@ -13,10 +13,6 @@ public class UpdatePatientProfileRequest {
     @NotNull(message = "MISSING_REQUIRED_PARAMETER")
     private Long personId;
 
-    @JsonProperty("his_code")
-    @Size(max = 50, message = "INVALID_PARAMETER_VALUE")
-    private String hisCode;
-
     @JsonProperty("occupation")
     @Pattern(regexp = "^(Cong nhan|Nong dan|Hoc sinh - Sinh vien|Can bo cong chuc|Khac)$", message = "INVALID_PARAMETER_VALUE")
     private String occupation;
@@ -46,14 +42,6 @@ public class UpdatePatientProfileRequest {
 
     public void setPersonId(Long personId) {
         this.personId = personId;
-    }
-
-    public String getHisCode() {
-        return hisCode;
-    }
-
-    public void setHisCode(String hisCode) {
-        this.hisCode = hisCode;
     }
 
     public String getOccupation() {

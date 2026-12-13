@@ -20,6 +20,10 @@ public record CreatePersonRequest(
         @Pattern(regexp = "^(?:[0-9]{10})?$", message = "INVALID_PHONE_NUMBER_FORMAT")
         String phoneNumber,
 
+        // ADMIN_CREATE_PERSON accepts citizen_id for forward compatibility; it is not stored or validated yet.
+        @JsonProperty("citizen_id")
+        String citizenId,
+
         @JsonProperty("date_of_birth")
         @PastOrPresent(message = "INVALID_PARAMETER_VALUE")
         LocalDate dateOfBirth,

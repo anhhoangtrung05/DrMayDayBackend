@@ -12,11 +12,6 @@ public record CreatePatientRequest(
         @NotNull(message = "MISSING_REQUIRED_PARAMETER")
         Long personId,
 
-        @JsonProperty("his_code")
-        @Pattern(regexp = ".*\\S.*", message = "INVALID_PARAMETER_VALUE")
-        @Size(max = 50, message = "INVALID_PARAMETER_VALUE")
-        String hisCode,
-
         @JsonProperty("occupation")
         @Pattern(regexp = "^(Cong nhan|Nong dan|Hoc sinh - Sinh vien|Can bo cong chuc|Khac)$", message = "INVALID_PARAMETER_VALUE")
         String occupation,
