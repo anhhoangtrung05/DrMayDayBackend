@@ -85,6 +85,7 @@ public enum ErrorCode {
     ATTACHMENT_NOT_FOUND(StandardResponseCode.OBJECT_NOT_EXISTED, "Không tìm thấy tệp đính kèm", HttpStatus.NOT_FOUND),
     ATTACHMENT_IN_USE(StandardResponseCode.USER_EXISTED, "Tệp đính kèm đang được sử dụng bởi ảnh tổn thương", HttpStatus.CONFLICT),
     UPLOAD_FILE_FAILED(StandardResponseCode.UPLOAD_FILE_FAILED, "Tải tệp lên thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_URL_SIGNATURE_INVALID(StandardResponseCode.NOT_ACCESS, "Đường dẫn tải tệp không hợp lệ hoặc đã hết hạn", HttpStatus.FORBIDDEN),
     MAXIMUM_NUMBER_OF_IMAGES(StandardResponseCode.MAXIMUM_NUMBER_OF_IMAGES, "Số lượng ảnh vượt quá giới hạn cho phép", HttpStatus.BAD_REQUEST),
 
     // Lesion tracking & detail errors

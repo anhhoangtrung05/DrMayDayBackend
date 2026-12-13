@@ -22,14 +22,29 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class MinioStorageServiceTest {
 
     private static final String BUCKET = "drmayday";
     private static final String URL_PREFIX = "https://media.example.test/drmayday";
 
+    private static final String PUBLIC_ENDPOINT = "http://localhost:9000";
+
+    /** Real client: presigning is computed locally (fixed region), so no MinIO server is needed. */
+    private static final MinioClient SIGNER = MinioClient.builder()
+            .endpoint(PUBLIC_ENDPOINT)
+            .region("us-east-1")
+            .credentials("minioadmin", "minioadmin")
+            .build();
+
     private MinioStorageService service(MinioClient client) {
-        return new MinioStorageService(client, BUCKET, URL_PREFIX);
+        return service(client, 15);
+    }
+
+    private MinioStorageService service(MinioClient client, long expiryMinutes) {
+        return new MinioStorageService(client, new MinioStorageConfiguration.MinioUrlSigner(SIGNER),
+                BUCKET, URL_PREFIX, expiryMinutes);
     }
 
     @Nested
@@ -106,6 +121,47 @@ class MinioStorageServiceTest {
                     () -> service(client).delete("attachments/lesion.jpg"));
 
             assertEquals(ErrorCode.INTERNAL_SERVER_ERROR, error.getErrorCode());
+        }
+    }
+
+    @Nested
+    @DisplayName("MEDIA_GET_ATTACHMENTS / LESION_GET_LESION_PHOTOS - presigned download URL")
+    class AccessUrl {
+
+        @Test
+        @DisplayName("[Happy Path] Returns a GET URL presigned for the public endpoint with the configured expiry")
+        void accessUrl_storedObject_returnsPresignedUrl() {
+            MinioClient client = mock(MinioClient.class);
+
+            String url = service(client, 15).accessUrl("attachments/abc.jpg", URL_PREFIX + "/attachments/abc.jpg");
+
+            assertTrue(url.startsWith(PUBLIC_ENDPOINT + "/" + BUCKET + "/attachments/abc.jpg?"), url);
+            assertTrue(url.contains("X-Amz-Algorithm=AWS4-HMAC-SHA256"), url);
+            assertTrue(url.contains("X-Amz-Expires=900"), url);
+            assertTrue(url.contains("X-Amz-Signature="), url);
+            verifyNoInteractions(client); // signing never touches the storage client or the network
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Expiry follows app.storage.minio.presigned-url-expiry-minutes")
+        void accessUrl_expiryIsConfigurable() {
+            String url = service(mock(MinioClient.class), 60).accessUrl("attachments/abc.jpg", null);
+
+            assertTrue(url.contains("X-Amz-Expires=3600"), url);
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Missing storage path — falls back to the stored URL")
+        void accessUrl_blankPath_returnsStoredUrl() {
+            assertEquals("http://legacy/url.jpg",
+                    service(mock(MinioClient.class)).accessUrl(" ", "http://legacy/url.jpg"));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Expiry outside 1 minute..7 days — rejected at startup")
+        void constructor_invalidExpiry_throws() {
+            assertThrows(IllegalStateException.class, () -> service(mock(MinioClient.class), 0));
+            assertThrows(IllegalStateException.class, () -> service(mock(MinioClient.class), 7 * 24 * 60 + 1));
         }
     }
 }
