@@ -167,7 +167,7 @@ class LesionDetailsControllerTest {
             mockMvc.perform(delete("/api/v1/lesion-details/999")
                             .param("loai_benh_an", "CAP"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 }

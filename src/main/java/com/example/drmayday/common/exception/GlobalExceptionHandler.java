@@ -9,6 +9,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -22,6 +23,8 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -38,43 +41,32 @@ public class GlobalExceptionHandler {
         log.warn("AppException [code={}, key={}, detail={}]", errorCode.getCode(), errorCode.name(), ex.getMessage());
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
-                .body(BaseResponse.error(errorCode, ex.getMessage()));
+                .body(BaseResponse.error(errorCode));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<BaseResponse<ErrorDetail>> handleValidationException(MethodArgumentNotValidException ex) {
         log.warn("Input validation failed: {}", ex.getMessage());
-        FieldError fieldError = ex.getBindingResult().getFieldError();
-
-        if (fieldError != null) {
-            String defaultMessage = fieldError.getDefaultMessage();
-            if ("INVALID_PHONE_NUMBER_FORMAT".equals(defaultMessage) || "2004".equals(defaultMessage)) {
-                return ResponseEntity.status(ErrorCode.INVALID_PHONE_NUMBER_FORMAT.getHttpStatus())
-                        .body(BaseResponse.error(ErrorCode.INVALID_PHONE_NUMBER_FORMAT));
-            }
-            if ("INVALID_PARAMETER_VALUE".equals(defaultMessage) || "2003".equals(defaultMessage)) {
-                return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_VALUE.getHttpStatus())
-                        .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE));
-            }
-        }
-
-        return ResponseEntity.status(ErrorCode.MISSING_REQUIRED_PARAMETER.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER));
+        List<ErrorDetail.FieldViolation> fieldErrors = new ArrayList<>();
+        ex.getBindingResult().getFieldErrors().forEach(error ->
+                fieldErrors.add(new ErrorDetail.FieldViolation(error.getField(), validationReason(error))));
+        return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_VALUE.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE, ErrorDetail.fieldErrors(fieldErrors)));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<BaseResponse<ErrorDetail>> handleTypeMismatchException(MethodArgumentTypeMismatchException ex) {
         log.warn("Input parameter type mismatch: {}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_TYPE.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_TYPE));
+                .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_TYPE, ErrorDetail.fieldErrors(
+                        List.of(new ErrorDetail.FieldViolation(ex.getName(), "invalid_type")))));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<BaseResponse<ErrorDetail>> handleMethodNotSupportedException(HttpRequestMethodNotSupportedException ex) {
         log.warn("HTTP method not supported: {}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.METHOD_INVALID.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.METHOD_INVALID,
-                        "Phương thức HTTP không được hỗ trợ: " + ex.getMethod()));
+                .body(BaseResponse.error(ErrorCode.METHOD_INVALID));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -95,38 +87,43 @@ public class GlobalExceptionHandler {
     public ResponseEntity<BaseResponse<ErrorDetail>> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         log.warn("Failed to read request body: {}", ex.getMessage());
         tools.jackson.core.JacksonException jackson = findCause(ex, tools.jackson.core.JacksonException.class);
-        if (jackson instanceof tools.jackson.databind.exc.UnrecognizedPropertyException) {
-            return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_VALUE.getHttpStatus())
-                    .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE, describeUnreadableBody(ex)));
-        }
-        if (jackson instanceof tools.jackson.databind.exc.MismatchedInputException) {
-            return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_TYPE.getHttpStatus())
-                    .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_TYPE, describeUnreadableBody(ex)));
+        List<ErrorDetail.FieldViolation> fieldErrors = new ArrayList<>();
+        if (jackson != null) {
+            String field = toFieldPath(jackson.getPath());
+            if (!field.isEmpty()) {
+                String reason = jackson instanceof tools.jackson.databind.exc.UnrecognizedPropertyException
+                        ? "not_allowed"
+                        : jackson instanceof tools.jackson.databind.exc.MismatchedInputException
+                        ? "invalid_type"
+                        : "invalid_format";
+                fieldErrors.add(new ErrorDetail.FieldViolation(field, reason));
+            }
         }
         return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_VALUE.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE, describeUnreadableBody(ex)));
+                .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE, ErrorDetail.fieldErrors(fieldErrors)));
     }
 
-    /**
-     * Builds a specific message for an unreadable body: names the offending field when Jackson
-     * reports one (e.g. "items[0].so_luong"), otherwise says whether the JSON is malformed or missing.
-     */
-    static String describeUnreadableBody(HttpMessageNotReadableException ex) {
-        tools.jackson.core.JacksonException jackson = findCause(ex, tools.jackson.core.JacksonException.class);
-        if (jackson == null) {
-            return "Thiếu hoặc không đọc được nội dung request body";
+    private static String validationReason(FieldError error) {
+        String code = error.getCode();
+        if ("NotNull".equals(code) || "NotBlank".equals(code) || "NotEmpty".equals(code)
+                || "NotMissing".equals(code)) {
+            return "required";
         }
-        if (jackson instanceof tools.jackson.core.exc.StreamReadException) {
-            return "Nội dung request body không phải JSON hợp lệ";
+        if ("Pattern".equals(code) || "Email".equals(code)
+                || "INVALID_PHONE_NUMBER_FORMAT".equals(error.getDefaultMessage())
+                || "2004".equals(error.getDefaultMessage())) {
+            return "invalid_format";
         }
-        String field = toFieldPath(jackson.getPath());
-        if (field.isEmpty()) {
-            return ErrorCode.INVALID_PARAMETER_VALUE.getMessage();
+        if ("Min".equals(code) || "Max".equals(code) || "Positive".equals(code)
+                || "PositiveOrZero".equals(code) || "Negative".equals(code)
+                || "NegativeOrZero".equals(code) || "DecimalMin".equals(code)
+                || "DecimalMax".equals(code)) {
+            return "out_of_range";
         }
-        if (jackson instanceof tools.jackson.databind.exc.UnrecognizedPropertyException) {
-            return "Trường không được hỗ trợ: " + field;
+        if ("Size".equals(code)) {
+            return "too_long";
         }
-        return "Giá trị của trường " + field + " không đúng kiểu dữ liệu";
+        return "invalid_value";
     }
 
     private static <T extends Throwable> T findCause(Throwable ex, Class<T> type) {
@@ -170,8 +167,8 @@ public class GlobalExceptionHandler {
         log.warn("Database integrity constraint violation: {}", ex.getMessage(), ex);
         String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
         if (msg.contains("duplicate key") || msg.contains("unique constraint") || msg.contains("violates unique") || msg.contains("uq_") || (msg.contains("unique") && msg.contains("constraint"))) {
-            return ResponseEntity.status(ErrorCode.USER_PHONE_ALREADY_EXISTS.getHttpStatus())
-                    .body(BaseResponse.error(ErrorCode.USER_PHONE_ALREADY_EXISTS));
+            return ResponseEntity.status(ErrorCode.RESOURCE_CONFLICT.getHttpStatus())
+                    .body(BaseResponse.error(ErrorCode.RESOURCE_CONFLICT));
         }
         return ResponseEntity.status(ErrorCode.INVALID_PARAMETER_VALUE.getHttpStatus())
                 .body(BaseResponse.error(ErrorCode.INVALID_PARAMETER_VALUE));
@@ -184,6 +181,14 @@ public class GlobalExceptionHandler {
                 .body(BaseResponse.error(ErrorCode.FILE_SIZE_EXCEEDS_LIMIT));
     }
 
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<BaseResponse<ErrorDetail>> handleUnsupportedMediaTypeException(
+            HttpMediaTypeNotSupportedException ex) {
+        log.warn("Unsupported media type: {}", ex.getContentType());
+        return ResponseEntity.status(ErrorCode.UNSUPPORTED_MEDIA_TYPE.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.UNSUPPORTED_MEDIA_TYPE));
+    }
+
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<BaseResponse<ErrorDetail>> handleMissingServletRequestPartException(MissingServletRequestPartException ex) {
         log.warn("Missing request part: {}", ex.getMessage());
@@ -192,7 +197,8 @@ public class GlobalExceptionHandler {
                     .body(BaseResponse.error(ErrorCode.IMAGE_FILE_REQUIRED));
         }
         return ResponseEntity.status(ErrorCode.MISSING_REQUIRED_PARAMETER.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER));
+                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER, ErrorDetail.fieldErrors(
+                        List.of(new ErrorDetail.FieldViolation(ex.getRequestPartName(), "required")))));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -203,7 +209,8 @@ public class GlobalExceptionHandler {
                     .body(BaseResponse.error(ErrorCode.IMAGE_FILE_REQUIRED));
         }
         return ResponseEntity.status(ErrorCode.MISSING_REQUIRED_PARAMETER.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER));
+                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER, ErrorDetail.fieldErrors(
+                        List.of(new ErrorDetail.FieldViolation(ex.getParameterName(), "required")))));
     }
 
     @ExceptionHandler({DataAccessException.class, SQLException.class})
@@ -211,8 +218,7 @@ public class GlobalExceptionHandler {
         String traceId = newTraceId();
         log.error("Unexpected database/SQL exception [traceId={}]: ", traceId, ex);
         return ResponseEntity.status(ErrorCode.UNKNOWN_ERROR.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR,
-                        "Lỗi xử lý dữ liệu không xác định (Mã tra cứu: " + traceId + ")"));
+                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR, ErrorDetail.traceId(traceId)));
     }
 
     @ExceptionHandler(Exception.class)
@@ -220,8 +226,7 @@ public class GlobalExceptionHandler {
         String traceId = newTraceId();
         log.error("Unhandled system exception [traceId={}]: ", traceId, ex);
         return ResponseEntity.status(ErrorCode.UNKNOWN_ERROR.getHttpStatus())
-                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR,
-                        ErrorCode.UNKNOWN_ERROR.getMessage() + " (Mã tra cứu: " + traceId + ")"));
+                .body(BaseResponse.error(ErrorCode.UNKNOWN_ERROR, ErrorDetail.traceId(traceId)));
     }
 
     private static String newTraceId() {

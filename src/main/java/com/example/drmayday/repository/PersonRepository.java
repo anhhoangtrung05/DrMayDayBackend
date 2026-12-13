@@ -48,7 +48,7 @@ public interface PersonRepository extends JpaRepository<Person, Long> {
             return Map.of();
         }
         return findNamesByPersonIdIn(distinctIds).stream()
-                .filter(view -> view.getFullName() != null)
-                .collect(Collectors.toMap(PersonNameView::getPersonId, PersonNameView::getFullName, (a, b) -> a));
+                .filter(view -> view.getPersonId() != null && view.getFullName() != null)
+                .collect(Collectors.toMap(view -> view.getPersonId(), view -> view.getFullName(), (a, b) -> a));
     }
 }

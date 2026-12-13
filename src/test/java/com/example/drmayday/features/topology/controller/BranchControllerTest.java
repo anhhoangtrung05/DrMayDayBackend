@@ -98,7 +98,7 @@ class BranchControllerTest {
             mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"address\":\"1 Main Street\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
             verify(branchService, never()).createBranch(any());
         }
 
@@ -111,7 +111,7 @@ class BranchControllerTest {
             mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"branch_name\":\"North clinic\",\"address\":\"1 Main Street\"}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -147,15 +147,15 @@ class BranchControllerTest {
         }
 
         @Test
-        @DisplayName("[Alternate Path] Trang > 1 không còn dữ liệu — trả về mã 9994")
+        @DisplayName("[Alternate Path] Trang > 1 rỗng vẫn trả về thành công")
         void getListBranches_pastEndPage_returnsNoDataCode() throws Exception {
             when(branchService.getListBranches(null, null, 2, 20))
                     .thenReturn(new TopologyPageResponse<>(List.of(), 2, 20, 1, 1));
 
             mockMvc.perform(get(BASE_URL).param("page", "2").param("page_size", "20"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value("9994"))
-                    .andExpect(jsonPath("$.message").value("No Data or end of list data"))
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.message").value("Thành công"))
                     .andExpect(jsonPath("$.data.items").isEmpty());
         }
 
@@ -164,7 +164,7 @@ class BranchControllerTest {
         void getListBranches_invalidActive_returnsBadRequest() throws Exception {
             mockMvc.perform(get(BASE_URL).param("is_active", "not-boolean"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
 
         @Test
@@ -175,7 +175,7 @@ class BranchControllerTest {
 
             mockMvc.perform(get(BASE_URL))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -194,13 +194,13 @@ class BranchControllerTest {
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Branch not found — returns code 3020")
+        @DisplayName("[Unhappy Path] Branch not found — returns code 1004")
         void getBranch_missingBranch_returnsNotFound() throws Exception {
             when(branchService.getBranch(404L)).thenThrow(new AppException(ErrorCode.BRANCH_NOT_FOUND));
 
             mockMvc.perform(get(BASE_URL + "/404"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
 
         @Test
@@ -210,7 +210,7 @@ class BranchControllerTest {
 
             mockMvc.perform(get(BASE_URL + "/7"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -236,7 +236,7 @@ class BranchControllerTest {
 
             mockMvc.perform(put(BASE_URL + "/7").contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
 
         @Test
@@ -248,7 +248,7 @@ class BranchControllerTest {
             mockMvc.perform(put(BASE_URL + "/7").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"is_active\":false}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -272,7 +272,7 @@ class BranchControllerTest {
 
             mockMvc.perform(delete(BASE_URL + "/7"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("9996"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
 
         @Test
@@ -282,7 +282,7 @@ class BranchControllerTest {
 
             mockMvc.perform(delete(BASE_URL + "/7"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 }

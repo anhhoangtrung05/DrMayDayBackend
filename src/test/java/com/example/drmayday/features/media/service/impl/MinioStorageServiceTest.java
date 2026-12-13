@@ -2,6 +2,7 @@ package com.example.drmayday.features.media.service.impl;
 
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
+import com.example.drmayday.features.media.config.StorageProperties;
 import com.example.drmayday.features.media.service.StorageService;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
@@ -43,8 +44,22 @@ class MinioStorageServiceTest {
     }
 
     private MinioStorageService service(MinioClient client, long expiryMinutes) {
+        StorageProperties properties = new StorageProperties(
+                "minio",
+                null,
+                null,
+                null,
+                new StorageProperties.Minio(
+                        "http://minio.test",
+                        "minioadmin",
+                        "minioadmin",
+                        BUCKET,
+                        URL_PREFIX,
+                        PUBLIC_ENDPOINT,
+                        "us-east-1",
+                        expiryMinutes));
         return new MinioStorageService(client, new MinioStorageConfiguration.MinioUrlSigner(SIGNER),
-                BUCKET, URL_PREFIX, expiryMinutes);
+                properties);
     }
 
     @Nested
@@ -93,7 +108,7 @@ class MinioStorageServiceTest {
             AppException error = assertThrows(AppException.class, () -> service(client).store(file));
 
             assertEquals(ErrorCode.UPLOAD_FILE_FAILED, error.getErrorCode());
-            assertEquals("1007", error.getErrorCode().getCode());
+            assertEquals("1012", error.getErrorCode().getCode());
         }
     }
 

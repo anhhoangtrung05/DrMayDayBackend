@@ -2,6 +2,7 @@ package com.example.drmayday.features.media.service.impl;
 
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
+import com.example.drmayday.features.media.config.StorageProperties;
 import com.example.drmayday.features.media.service.StorageService;
 import io.minio.MinioClient;
 import io.minio.BucketExistsArgs;
@@ -14,7 +15,6 @@ import io.minio.errors.MinioException;
 import io.minio.http.Method;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,9 +43,9 @@ public class MinioStorageService implements StorageService {
     public MinioStorageService(
             MinioClient minioClient,
             MinioStorageConfiguration.MinioUrlSigner urlSigner,
-            @Value("${app.storage.minio.bucket}") String bucket,
-            @Value("${app.storage.minio.public-url-prefix}") String publicUrlPrefix,
-            @Value("${app.storage.minio.presigned-url-expiry-minutes:15}") long presignedUrlExpiryMinutes) {
+            StorageProperties storageProperties) {
+        StorageProperties.Minio minioProperties = storageProperties.minio();
+        long presignedUrlExpiryMinutes = minioProperties.presignedUrlExpiryMinutes();
         Duration expiry = Duration.ofMinutes(presignedUrlExpiryMinutes);
         if (expiry.isNegative() || expiry.isZero() || expiry.compareTo(MAX_PRESIGNED_EXPIRY) > 0) {
             throw new IllegalStateException("app.storage.minio.presigned-url-expiry-minutes must be between 1 and 10080");
@@ -53,7 +53,8 @@ public class MinioStorageService implements StorageService {
         this.minioClient = minioClient;
         this.urlSigner = urlSigner.client();
         this.presignedUrlExpiry = expiry;
-        this.bucket = bucket;
+        this.bucket = minioProperties.bucket();
+        String publicUrlPrefix = minioProperties.publicUrlPrefix();
         this.publicUrlPrefix = publicUrlPrefix.endsWith("/")
                 ? publicUrlPrefix.substring(0, publicUrlPrefix.length() - 1)
                 : publicUrlPrefix;

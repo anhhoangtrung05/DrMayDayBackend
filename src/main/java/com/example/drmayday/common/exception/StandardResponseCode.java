@@ -2,31 +2,23 @@ package com.example.drmayday.common.exception;
 
 import lombok.Getter;
 
-/**
- * Canonical 19 response codes defined in the course specification.
- */
+/** Public response codes returned by the API. */
 @Getter
 public enum StandardResponseCode {
 
     OK("1000", "OK"),
-    OBJECT_NOT_EXISTED("9992", "Object is not existed"),
-    CODE_VERIFY_INCORRECT("9993", "Code verify is incorrect"),
-    NO_DATA_OR_END_OF_LIST("9994", "No Data or end of list data"),
-    USER_NOT_VALIDATED("9995", "User is not validated"),
-    USER_EXISTED("9996", "User existed."),
-    METHOD_INVALID("9997", "Method is invalid"),
-    TOKEN_INVALID("9998", "Token is invalid."),
-    EXCEPTION_ERROR("9999", "Exception error."),
-    CANNOT_CONNECT_TO_DB("1001", "Can not connect to DB."),
-    PARAMETER_NOT_ENOUGH("1002", "Parameter is not enough"),
-    PARAMETER_TYPE_INVALID("1003", "Parameter type is invalid."),
-    PARAMETER_VALUE_INVALID("1004", "Parameter value is invalid."),
-    UNKNOWN_ERROR("1005", "Unknown error."),
-    FILE_SIZE_TOO_BIG("1006", "File size is too big."),
-    UPLOAD_FILE_FAILED("1007", "Upload File Failed!."),
-    MAXIMUM_NUMBER_OF_IMAGES("1008", "Maximum number of images."),
-    NOT_ACCESS("1009", "Not access."),
-    ACTION_DONE_PREVIOUSLY("1010", "Action has been done previously by this user.");
+    INVALID_REQUEST("1001", "Request contains invalid fields"),
+    AUTHENTICATION_REQUIRED("1002", "Authentication is required"),
+    ACCESS_DENIED("1003", "Access is denied"),
+    RESOURCE_NOT_FOUND("1004", "Resource was not found"),
+    CONFLICT("1005", "Request conflicts with the current resource state"),
+    RATE_LIMITED("1006", "Too many requests"),
+    INVALID_CREDENTIALS("1007", "Invalid username/phone number or password"),
+    VERIFICATION_FAILED("1008", "Verification failed or expired"),
+    FILE_TOO_LARGE("1009", "File exceeds the allowed size"),
+    UNSUPPORTED_MEDIA_TYPE("1010", "Media type is not supported"),
+    SERVICE_UNAVAILABLE("1011", "Service is temporarily unavailable"),
+    INTERNAL_ERROR("1012", "An unexpected error occurred");
 
     private final String code;
     private final String message;

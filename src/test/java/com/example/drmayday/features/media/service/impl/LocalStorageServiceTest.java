@@ -2,6 +2,7 @@ package com.example.drmayday.features.media.service.impl;
 
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
+import com.example.drmayday.features.media.config.StorageProperties;
 import com.example.drmayday.features.media.service.StorageService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -30,7 +31,13 @@ class LocalStorageServiceTest {
     Path tempDir;
 
     private LocalStorageService newService(String urlPrefix) {
-        return new LocalStorageService(tempDir.toString(), urlPrefix, SIGNER, "http://api.test/");
+        StorageProperties properties = new StorageProperties(
+                "local",
+                tempDir.toString(),
+                urlPrefix,
+                new StorageProperties.Local("http://api.test/", "test-secret", 15),
+                null);
+        return new LocalStorageService(properties, SIGNER);
     }
 
     private static String query(String url, String name) {
@@ -123,7 +130,7 @@ class LocalStorageServiceTest {
     }
 
     @Test
-    @DisplayName("[Exception Path] Lỗi đọc/ghi tệp khi lưu trả về mã UPLOAD_FILE_FAILED (1007)")
+    @DisplayName("[Exception Path] Lỗi đọc/ghi tệp khi lưu trả về mã INTERNAL_ERROR (1012)")
     void store_ioFailure_throwsUploadFileFailed() throws Exception {
         LocalStorageService service = newService("http://localhost:9000/drmayday/attachments");
         org.springframework.web.multipart.MultipartFile brokenFile =
@@ -135,7 +142,7 @@ class LocalStorageServiceTest {
         AppException error = assertThrows(AppException.class, () -> service.store(brokenFile));
 
         assertEquals(ErrorCode.UPLOAD_FILE_FAILED, error.getErrorCode());
-        assertEquals("1007", error.getErrorCode().getCode());
+        assertEquals("1012", error.getErrorCode().getCode());
     }
 
     @Nested

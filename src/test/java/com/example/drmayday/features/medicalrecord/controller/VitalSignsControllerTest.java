@@ -118,7 +118,7 @@ class VitalSignsControllerTest {
 
             mockMvc.perform(get("/api/v1/vital-signs"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 }

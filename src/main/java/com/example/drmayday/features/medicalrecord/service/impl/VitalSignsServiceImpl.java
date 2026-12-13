@@ -135,7 +135,11 @@ public class VitalSignsServiceImpl implements VitalSignsService {
         List<VitalSign> list = vitalSignRepository.findByMedicalVisitIdOrderByTimestampAsc(examIdLong);
         // One name lookup for all doctors in the list instead of one per entry.
         Map<Long, String> doctorNames = personRepository.findFullNamesByIds(
-                list.stream().map(VitalSign::getPhysicianId).toList());
+                list.stream()
+                        .filter(entity -> entity != null)
+                        .map(entity -> entity.getPhysicianId())
+                        .filter(doctorId -> doctorId != null)
+                        .toList());
         return list.stream().map(entity -> mapToResponse(entity, doctorNames)).collect(Collectors.toList());
     }
 

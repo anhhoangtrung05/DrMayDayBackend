@@ -136,7 +136,7 @@ class AuthControllerTest {
                                      "password":"Secret123","confirm_password":"Secret123"}
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
 
             verify(patientRegistrationService, never()).registerPatient(any());
         }
@@ -151,7 +151,7 @@ class AuthControllerTest {
                                      "password":"123","confirm_password":"123"}
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"));
+                    .andExpect(jsonPath("$.code").value("1001"));
 
             verify(patientRegistrationService, never()).registerPatient(any());
         }
@@ -166,8 +166,8 @@ class AuthControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(VALID_BODY))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("9996"))
-                    .andExpect(jsonPath("$.data.error_key").value("USERNAME_ALREADY_EXISTS"));
+                    .andExpect(jsonPath("$.code").value("1005"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 
@@ -237,10 +237,9 @@ class AuthControllerTest {
                                     {"password":"Password123!"}
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"))
-                    .andExpect(jsonPath("$.message").value("Parameter is not enough"))
-                    .andExpect(jsonPath("$.data.error_key").value("MISSING_REQUIRED_PARAMETER"))
-                    .andExpect(jsonPath("$.data.detail").value("Thiếu tham số bắt buộc"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("required"));
 
             verify(authService, never()).login(any(LoginRequest.class));
         }
@@ -254,9 +253,9 @@ class AuthControllerTest {
                                     {"login_identifier":"0912345678"}
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"))
-                    .andExpect(jsonPath("$.message").value("Parameter is not enough"))
-                    .andExpect(jsonPath("$.data.detail").value("Thiếu tham số bắt buộc"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("required"));
 
             verify(authService, never()).login(any(LoginRequest.class));
         }
@@ -273,7 +272,7 @@ class AuthControllerTest {
                                     {"login_identifier":"0912345678","password":"wrong-password"}
                                     """))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("9995"));
+                    .andExpect(jsonPath("$.code").value("1007"));
         }
 
         @Test
@@ -288,11 +287,9 @@ class AuthControllerTest {
                                     {"login_identifier":"0912345678","password":"Password123!"}
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"))
-                    .andExpect(jsonPath("$.message").value("Unknown error."))
-                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
-                    .andExpect(jsonPath("$.data.detail").value(
-                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+                    .andExpect(jsonPath("$.code").value("1012"))
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.data.trace_id").value(matchesPattern("[0-9a-f]{8}")));
         }
     }
 
@@ -325,7 +322,7 @@ class AuthControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
 
             verify(authService, never()).refreshToken(any());
         }
@@ -340,8 +337,8 @@ class AuthControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"refresh_token\":\"used-token\"}"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("9998"))
-                    .andExpect(jsonPath("$.data.error_key").value("REFRESH_TOKEN_INVALID"));
+                    .andExpect(jsonPath("$.code").value("1008"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 
@@ -384,7 +381,7 @@ class AuthControllerTest {
 
             mockMvc.perform(post(BASE_URL + "/logout"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("9998"));
+                    .andExpect(jsonPath("$.code").value("1002"));
 
             verify(authService).logout(null, null);
         }
@@ -398,10 +395,9 @@ class AuthControllerTest {
             mockMvc.perform(post(BASE_URL + "/logout")
                             .header("Authorization", BEARER_TOKEN))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"))
-                    .andExpect(jsonPath("$.message").value("Unknown error."))
-                    .andExpect(jsonPath("$.data.detail").value(
-                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+                    .andExpect(jsonPath("$.code").value("1012"))
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.data.trace_id").value(matchesPattern("[0-9a-f]{8}")));
         }
     }
 
@@ -434,10 +430,9 @@ class AuthControllerTest {
                                     {"phone_number":"not-a-phone"}
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"))
-                    .andExpect(jsonPath("$.message").value("Parameter value is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PHONE_NUMBER_FORMAT"))
-                    .andExpect(jsonPath("$.data.detail").value("Định dạng số điện thoại không hợp lệ"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("invalid_format"));
 
             verify(authService, never()).forgotPassword(any(ForgotPasswordRequest.class));
         }
@@ -454,7 +449,7 @@ class AuthControllerTest {
                                     {"phone_number":"0912345678"}
                                     """))
                     .andExpect(status().isTooManyRequests())
-                    .andExpect(jsonPath("$.code").value("1010"));
+                    .andExpect(jsonPath("$.code").value("1006"));
         }
 
         @Test
@@ -469,7 +464,7 @@ class AuthControllerTest {
                                     {"phone_number":"0912345678"}
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -513,9 +508,9 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"))
-                    .andExpect(jsonPath("$.message").value("Parameter is not enough"))
-                    .andExpect(jsonPath("$.data.detail").value("Thiếu tham số bắt buộc"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("required"));
 
             verify(authService, never()).resetPassword(any(ResetPasswordRequest.class));
         }
@@ -538,7 +533,7 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("9993"));
+                    .andExpect(jsonPath("$.code").value("1008"));
         }
 
         @Test
@@ -559,7 +554,7 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
@@ -605,9 +600,9 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"))
-                    .andExpect(jsonPath("$.message").value("Parameter is not enough"))
-                    .andExpect(jsonPath("$.data.detail").value("Thiếu tham số bắt buộc"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("required"));
 
             verify(authService, never()).changePassword(
                     anyString(), any(ChangePasswordRequest.class));
@@ -633,7 +628,7 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"));
+                    .andExpect(jsonPath("$.code").value("1012"));
         }
     }
 
