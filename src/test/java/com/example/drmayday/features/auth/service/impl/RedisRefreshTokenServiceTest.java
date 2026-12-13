@@ -3,6 +3,7 @@ package com.example.drmayday.features.auth.service.impl;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.features.auth.service.RefreshTokenService.RefreshTokenSession;
+import com.example.drmayday.features.security.JwtProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +43,8 @@ class RedisRefreshTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RedisRefreshTokenService(redisTemplate, SEVEN_DAYS_MS);
+        service = new RedisRefreshTokenService(redisTemplate,
+                new JwtProperties("test-secret", 3_600_000L, SEVEN_DAYS_MS));
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 

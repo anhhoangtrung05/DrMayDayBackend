@@ -182,8 +182,8 @@ class LocalStorageSignedUrlIntegrationTest {
 
             openWithoutJwt(fileUrl.substring(0, fileUrl.indexOf('?')))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("1009"))
-                    .andExpect(jsonPath("$.data.error_key").value("FILE_URL_SIGNATURE_INVALID"));
+                    .andExpect(jsonPath("$.code").value("1003"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
 
         @Test
@@ -218,7 +218,8 @@ class LocalStorageSignedUrlIntegrationTest {
 
             openWithoutJwt(fileUrl)
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.data.error_key").value("ATTACHMENT_NOT_FOUND"));
+                    .andExpect(jsonPath("$.code").value("1004"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 }

@@ -168,13 +168,13 @@ class RedFlagScreeningControllerTest {
 
             mockMvc.perform(post(BASE_URL))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
 
             mockMvc.perform(post(BASE_URL)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"has_breathing_difficulty\":\"not-a-bool\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 
@@ -215,7 +215,7 @@ class RedFlagScreeningControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"confirmed_emergency_call\":true,\"emergency_call_button_pressed\":false}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -238,7 +238,7 @@ class RedFlagScreeningControllerTest {
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Phiên đã gắn bệnh nhân khác trả về HTTP 409 và mã 8402")
+        @DisplayName("[Unhappy Path] Phiên đã gắn bệnh nhân khác trả về HTTP 409 và mã 1005")
         void alreadyAttachedToAnotherPatient_returns409() throws Exception {
             UUID sessionId = UUID.randomUUID();
             when(redFlagScreeningService.attachPatient(sessionId.toString()))
@@ -246,7 +246,7 @@ class RedFlagScreeningControllerTest {
 
             mockMvc.perform(post(BASE_URL + "/{session_id}/attach-patient", sessionId))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("1010"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -276,7 +276,7 @@ class RedFlagScreeningControllerTest {
             mockMvc.perform(get(BASE_URL)
                             .param("has_anaphylaxis_risk", "not-a-boolean"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.example.drmayday.features.media.service.impl;
 
+import com.example.drmayday.features.media.config.StorageProperties;
 import io.minio.MinioClient;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,14 +11,12 @@ import org.springframework.context.annotation.Configuration;
 public class MinioStorageConfiguration {
 
     @Bean
-    MinioClient minioClient(
-            @Value("${app.storage.minio.endpoint}") String endpoint,
-            @Value("${app.storage.minio.access-key}") String accessKey,
-            @Value("${app.storage.minio.secret-key}") String secretKey) {
-        requireCredentials(accessKey, secretKey);
+    MinioClient minioClient(StorageProperties storageProperties) {
+        StorageProperties.Minio minio = storageProperties.minio();
+        requireCredentials(minio.accessKey(), minio.secretKey());
         return MinioClient.builder()
-                .endpoint(endpoint)
-                .credentials(accessKey, secretKey)
+                .endpoint(minio.endpoint())
+                .credentials(minio.accessKey(), minio.secretKey())
                 .build();
     }
 
@@ -28,16 +26,13 @@ public class MinioStorageConfiguration {
      * lets signing happen locally without a network call.
      */
     @Bean
-    MinioUrlSigner minioUrlSigner(
-            @Value("${app.storage.minio.public-endpoint:${app.storage.minio.endpoint}}") String publicEndpoint,
-            @Value("${app.storage.minio.region:us-east-1}") String region,
-            @Value("${app.storage.minio.access-key}") String accessKey,
-            @Value("${app.storage.minio.secret-key}") String secretKey) {
-        requireCredentials(accessKey, secretKey);
+    MinioUrlSigner minioUrlSigner(StorageProperties storageProperties) {
+        StorageProperties.Minio minio = storageProperties.minio();
+        requireCredentials(minio.accessKey(), minio.secretKey());
         return new MinioUrlSigner(MinioClient.builder()
-                .endpoint(publicEndpoint)
-                .region(region)
-                .credentials(accessKey, secretKey)
+                .endpoint(minio.publicEndpoint())
+                .region(minio.region())
+                .credentials(minio.accessKey(), minio.secretKey())
                 .build());
     }
 

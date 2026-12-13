@@ -268,13 +268,13 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
         List<MedicalVisit> visits = visitRepo.findByPatientIdOrderByVisitDateDesc(patientId);
         // Resolve doctor and clinic names with one query each, so clients need no admin-only lookups.
         Map<Long, String> doctorNames = personRepo.findFullNamesByIds(
-                visits.stream().map(MedicalVisit::getPhysicianId).toList());
-        List<Long> clinicIds = visits.stream().map(MedicalVisit::getClinicRoomId)
+                visits.stream().filter(Objects::nonNull).map(v -> v.getPhysicianId()).toList());
+        List<Long> clinicIds = visits.stream().filter(Objects::nonNull).map(v -> v.getClinicRoomId())
                 .filter(Objects::nonNull).distinct().toList();
         Map<Long, String> clinicNames = clinicIds.isEmpty() ? Map.of()
                 : clinicRoomRepo.findAllById(clinicIds).stream()
-                        .collect(Collectors.toMap(ClinicRoom::getClinicRoomId, ClinicRoom::getName));
-        return visits.stream()
+                    .collect(Collectors.toMap(room -> room.getClinicRoomId(), room -> room.getName()));
+        return visits.stream().filter(Objects::nonNull)
                 .map(v -> ExamHistoryResponse.from(v, doctorNames.get(v.getPhysicianId()),
                         clinicNames.get(v.getClinicRoomId())))
                 .toList();

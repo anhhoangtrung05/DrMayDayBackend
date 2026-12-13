@@ -107,7 +107,7 @@ class LabResultControllerTest {
             mockMvc.perform(put(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\": 1, \"exam_id\": 10, \"lymphocytes\": 2}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
 
         @Test
@@ -119,7 +119,7 @@ class LabResultControllerTest {
             mockMvc.perform(put(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\": 1, \"exam_id\": 10, \"asst_wheal_diameter_mm\": 5}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
 
         @Test
@@ -128,10 +128,10 @@ class LabResultControllerTest {
             mockMvc.perform(put(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\": 1, \"exam_id\": 10, \"wbc\": \"cao\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"))
-                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
-                    .andExpect(jsonPath("$.data.detail").value("Giá trị của trường wbc không đúng kiểu dữ liệu"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].field").value("wbc"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("invalid_type"));
             verify(labResultService, never()).upsertLabResults(any());
         }
 
@@ -143,7 +143,7 @@ class LabResultControllerTest {
             mockMvc.perform(put(BASE).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"record_id\": 999, \"exam_id\": 10}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -172,7 +172,7 @@ class LabResultControllerTest {
 
             mockMvc.perform(get(BASE).param("exam_id", "10"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
 
         @Test
@@ -183,7 +183,7 @@ class LabResultControllerTest {
 
             mockMvc.perform(get(BASE))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 }

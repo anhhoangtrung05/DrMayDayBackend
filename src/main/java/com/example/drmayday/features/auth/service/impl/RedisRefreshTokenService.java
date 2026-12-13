@@ -3,9 +3,9 @@ package com.example.drmayday.features.auth.service.impl;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.features.auth.service.RefreshTokenService;
+import com.example.drmayday.features.security.JwtProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,10 +33,9 @@ public class RedisRefreshTokenService implements RefreshTokenService {
     private final StringRedisTemplate redisTemplate;
     private final Duration ttl;
 
-    public RedisRefreshTokenService(StringRedisTemplate redisTemplate,
-                                    @Value("${jwt.refresh-token-expiration-ms:604800000}") long refreshTokenExpirationMs) {
+    public RedisRefreshTokenService(StringRedisTemplate redisTemplate, JwtProperties jwtProperties) {
         this.redisTemplate = redisTemplate;
-        this.ttl = Duration.ofMillis(refreshTokenExpirationMs);
+        this.ttl = Duration.ofMillis(jwtProperties.refreshTokenExpirationMs());
     }
 
     @Override

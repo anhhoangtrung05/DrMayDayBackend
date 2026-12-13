@@ -112,7 +112,7 @@ class AdminControllerTest {
 
             mockMvc.perform(get("/api/v1/admin/persons/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -167,7 +167,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"person_id\":17,\"role_id\":2}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 
@@ -197,15 +197,15 @@ class AdminControllerTest {
         }
 
         @Test
-        @DisplayName("[Alternate Path] Danh sách người dùng trang > 1 rỗng trả về mã 9994")
+        @DisplayName("[Alternate Path] Trang > 1 rỗng vẫn trả về thành công")
         void listUsers_pastEndPage_returnsNoDataCode() throws Exception {
             when(adminService.listUsers(null, null, null, 3, 20))
                     .thenReturn(new AdminPageResponse<>(List.of(), 3, 20, 5, 1));
 
             mockMvc.perform(get("/api/v1/admin/users").param("page", "3").param("page_size", "20"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value("9994"))
-                    .andExpect(jsonPath("$.message").value("No Data or end of list data"))
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.message").value("Thành công"))
                     .andExpect(jsonPath("$.data.items").isEmpty());
         }
     }
@@ -257,7 +257,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 
@@ -285,7 +285,7 @@ class AdminControllerTest {
 
             mockMvc.perform(delete("/api/v1/admin/users/999"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -366,7 +366,7 @@ class AdminControllerTest {
 
             mockMvc.perform(get("/api/v1/admin/patients/17"))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("9992"));
+                    .andExpect(jsonPath("$.code").value("1004"));
         }
     }
 
@@ -395,7 +395,7 @@ class AdminControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 

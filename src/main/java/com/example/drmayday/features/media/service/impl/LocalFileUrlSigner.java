@@ -1,7 +1,7 @@
 package com.example.drmayday.features.media.service.impl;
 
+import com.example.drmayday.features.media.config.StorageProperties;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -30,10 +30,10 @@ public class LocalFileUrlSigner {
     private final Clock clock;
 
     @Autowired
-    public LocalFileUrlSigner(
-            @Value("${app.storage.local.signing-secret:${jwt.secret}}") String secret,
-            @Value("${app.storage.local.signed-url-expiry-minutes:15}") long expiryMinutes) {
-        this(secret, expiryMinutes, Clock.systemUTC());
+    public LocalFileUrlSigner(StorageProperties storageProperties) {
+        this(storageProperties.local().signingSecret(),
+                storageProperties.local().signedUrlExpiryMinutes(),
+                Clock.systemUTC());
     }
 
     public LocalFileUrlSigner(String secret, long expiryMinutes, Clock clock) {

@@ -377,8 +377,8 @@ public class RedFlagScreeningServiceImpl implements RedFlagScreeningService {
             return null;
         }
         return userAccountRepository.findById(principal.getUserId())
-                .map(UserAccount::getPerson)
-                .map(Person::getPersonId)
+                .flatMap(userAccount -> Optional.ofNullable(userAccount.getPerson()))
+                .map(person -> person.getPersonId())
                 .filter(patientRepository::existsById)
                 .orElse(null);
     }

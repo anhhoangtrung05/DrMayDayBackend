@@ -74,23 +74,19 @@ public class SecurityConfig {
             Object authEx = request.getAttribute("AUTH_EXCEPTION");
 
             ErrorCode errorCode;
-            String detail;
             if (authEx instanceof com.example.drmayday.common.exception.AppException appEx) {
                 errorCode = appEx.getErrorCode();
-                detail = appEx.getMessage();
             } else if (authHeader == null || authHeader.isBlank()) {
                 errorCode = ErrorCode.USER_NOT_AUTHENTICATED;
-                detail = errorCode.getMessage();
             } else {
                 errorCode = ErrorCode.TOKEN_INVALID;
-                detail = errorCode.getMessage();
             }
 
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");
 
-            BaseResponse<ErrorDetail> baseResponse = BaseResponse.error(errorCode, detail);
+            BaseResponse<ErrorDetail> baseResponse = BaseResponse.error(errorCode);
             response.getWriter().write(objectMapper.writeValueAsString(baseResponse));
         };
     }

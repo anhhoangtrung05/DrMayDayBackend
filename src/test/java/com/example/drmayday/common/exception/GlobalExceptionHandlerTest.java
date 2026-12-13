@@ -80,48 +80,45 @@ class GlobalExceptionHandlerTest {
     class UnreadableBody {
 
         @Test
-        @DisplayName("[Unhappy Path] Field sai kiểu trả về 1003 và chi tiết tên field trong data")
+        @DisplayName("[Unhappy Path] Field sai kiểu trả về mã 1001 và field_errors")
         void topLevelFieldWrongType() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON).content("{\"chi_so\": \"cao\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"))
-                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
-                    .andExpect(jsonPath("$.data.detail").value("Giá trị của trường chi_so không đúng kiểu dữ liệu"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors[0].field").value("chi_so"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("invalid_type"));
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Field lồng trong danh sách sai kiểu trả về đường dẫn đầy đủ trong data.detail")
+        @DisplayName("[Unhappy Path] Field lồng sai kiểu trả đường dẫn trong field_errors")
         void nestedFieldWrongType() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"items\": [{\"so_luong\": 1}, {\"so_luong\": \"hai\"}]}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1003"))
-                    .andExpect(jsonPath("$.message").value("Parameter type is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_TYPE"))
-                    .andExpect(jsonPath("$.data.detail").value("Giá trị của trường items[1].so_luong không đúng kiểu dữ liệu"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.data.field_errors[0].field").value("items[1].so_luong"))
+                    .andExpect(jsonPath("$.data.field_errors[0].reason").value("invalid_type"));
         }
 
         @Test
-        @DisplayName("[Unhappy Path] JSON sai cú pháp trả về 1004 và chi tiết JSON không hợp lệ")
+        @DisplayName("[Unhappy Path] JSON sai cú pháp trả về mã 1001")
         void malformedJson() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON).content("{\"chi_so\": "))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"))
-                    .andExpect(jsonPath("$.message").value("Parameter value is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_VALUE"))
-                    .andExpect(jsonPath("$.data.detail").value("Nội dung request body không phải JSON hợp lệ"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors").isEmpty());
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Thiếu request body trả về 1004 và chi tiết thiếu body")
+        @DisplayName("[Unhappy Path] Thiếu request body trả về mã 1001")
         void missingBody() throws Exception {
             mockMvc.perform(post("/echo").contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"))
-                    .andExpect(jsonPath("$.message").value("Parameter value is invalid."))
-                    .andExpect(jsonPath("$.data.error_key").value("INVALID_PARAMETER_VALUE"))
-                    .andExpect(jsonPath("$.data.detail").value("Thiếu hoặc không đọc được nội dung request body"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"))
+                    .andExpect(jsonPath("$.data.field_errors").isEmpty());
         }
     }
 
@@ -130,57 +127,51 @@ class GlobalExceptionHandlerTest {
     class MethodAndDatabaseExceptions {
 
         @Test
-        @DisplayName("[Unhappy Path] Sai phương thức HTTP trả về 9997 Method is invalid")
+        @DisplayName("[Unhappy Path] Sai phương thức HTTP trả về mã request không hợp lệ và HTTP 405")
         void methodNotSupported() throws Exception {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/echo"))
                     .andExpect(status().isMethodNotAllowed())
-                    .andExpect(jsonPath("$.code").value("9997"))
-                    .andExpect(jsonPath("$.message").value("Method is invalid"))
-                    .andExpect(jsonPath("$.data.error_key").value("METHOD_INVALID"));
+                    .andExpect(jsonPath("$.code").value("1001"))
+                    .andExpect(jsonPath("$.message").value("Request contains invalid fields"));
         }
 
         @Test
-        @DisplayName("[Exception Path] Lỗi mất kết nối CSDL trả về 1001 Can not connect to DB.")
+        @DisplayName("[Exception Path] Lỗi mất kết nối CSDL trả về mã 1011")
         void databaseConnectionFailure() throws Exception {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/db-fail"))
                     .andExpect(status().isServiceUnavailable())
-                    .andExpect(jsonPath("$.code").value("1001"))
-                    .andExpect(jsonPath("$.message").value("Can not connect to DB."))
-                    .andExpect(jsonPath("$.data.error_key").value("CANNOT_CONNECT_TO_DB"));
+                    .andExpect(jsonPath("$.code").value("1011"))
+                    .andExpect(jsonPath("$.message").value("Service is temporarily unavailable"));
         }
 
         @Test
-        @DisplayName("[Exception Path] Lỗi SQL bất ngờ fallback về 1005 Unknown error.")
+        @DisplayName("[Exception Path] Lỗi SQL bất ngờ trả mã 1012 cùng trace_id")
         void unexpectedSqlFailure() throws Exception {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/sql-fail"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"))
-                    .andExpect(jsonPath("$.message").value("Unknown error."))
-                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
-                    .andExpect(jsonPath("$.data.detail").value(
-                            matchesPattern("^Lỗi xử lý dữ liệu không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+                    .andExpect(jsonPath("$.code").value("1012"))
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.data.trace_id").value(matchesPattern("[0-9a-f]{8}")));
         }
 
         @Test
-        @DisplayName("[Exception Path] Ngoại lệ chưa xử lý fallback về 1005 Unknown error.")
+        @DisplayName("[Exception Path] Ngoại lệ chưa xử lý trả mã 1012 cùng trace_id")
         void unhandledRuntimeFailure() throws Exception {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/unknown-fail"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("1005"))
-                    .andExpect(jsonPath("$.message").value("Unknown error."))
-                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
-                    .andExpect(jsonPath("$.data.detail").value(
-                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
+                    .andExpect(jsonPath("$.code").value("1012"))
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.data.trace_id").value(matchesPattern("[0-9a-f]{8}")));
         }
 
         @Test
-        @DisplayName("[Exception Path] AppException INTERNAL_SERVER_ERROR giữ nguyên 9999 Exception error.")
+        @DisplayName("[Exception Path] AppException nội bộ trả mã 1012 mà không lộ chi tiết")
         void explicitInternalError() throws Exception {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/internal-fail"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"))
-                    .andExpect(jsonPath("$.message").value("Exception error."))
-                    .andExpect(jsonPath("$.data.error_key").value("INTERNAL_SERVER_ERROR"));
+                    .andExpect(jsonPath("$.code").value("1012"))
+                    .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 }

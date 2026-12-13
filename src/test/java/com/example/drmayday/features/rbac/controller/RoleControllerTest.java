@@ -73,7 +73,7 @@ class RoleControllerTest {
             mockMvc.perform(post("/api/v1/roles").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"role_name\":\"nurse\"}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1002"));
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 
@@ -95,15 +95,15 @@ class RoleControllerTest {
         }
 
         @Test
-        @DisplayName("[Alternate Path] Danh sách vai trò trang > 1 rỗng trả về mã 9994")
+        @DisplayName("[Alternate Path] Trang > 1 rỗng vẫn trả về thành công")
         void listRoles_pastEndPage_returnsNoDataCode() throws Exception {
             when(roleService.listRoles(null, 2, 20))
                     .thenReturn(new RbacPageResponse<>(List.of(), 2, 20, 3, 1));
 
             mockMvc.perform(get("/api/v1/roles").param("page", "2").param("page_size", "20"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value("9994"))
-                    .andExpect(jsonPath("$.message").value("No Data or end of list data"))
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.message").value("Thành công"))
                     .andExpect(jsonPath("$.data.items").isEmpty());
         }
     }
@@ -154,7 +154,7 @@ class RoleControllerTest {
                     .when(roleService).deleteRole(1L);
             mockMvc.perform(delete("/api/v1/roles/1"))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("9996"));
+                    .andExpect(jsonPath("$.code").value("1005"));
             verify(roleService).deleteRole(1L);
         }
     }

@@ -2,10 +2,10 @@ package com.example.drmayday.features.media.service.impl;
 
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
+import com.example.drmayday.features.media.config.StorageProperties;
 import com.example.drmayday.features.media.service.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,14 +35,11 @@ public class LocalStorageService implements StorageService {
     private final LocalFileUrlSigner urlSigner;
     private final String publicBaseUrl;
 
-    public LocalStorageService(
-            @Value("${app.storage.upload-dir:${java.io.tmpdir}/drmayday-uploads/attachments}") String uploadDir,
-            @Value("${app.storage.url-prefix:http://localhost:9000/drmayday/attachments}") String urlPrefix,
-            LocalFileUrlSigner urlSigner,
-            @Value("${app.storage.local.public-base-url:}") String publicBaseUrl) {
-        this.rootLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
-        this.urlPrefix = stripTrailingSlash(urlPrefix);
+    public LocalStorageService(StorageProperties storageProperties, LocalFileUrlSigner urlSigner) {
+        this.rootLocation = Paths.get(storageProperties.uploadDir()).toAbsolutePath().normalize();
+        this.urlPrefix = stripTrailingSlash(storageProperties.urlPrefix());
         this.urlSigner = urlSigner;
+        String publicBaseUrl = storageProperties.local().publicBaseUrl();
         this.publicBaseUrl = publicBaseUrl == null ? "" : stripTrailingSlash(publicBaseUrl.trim());
         try {
             Files.createDirectories(this.rootLocation);

@@ -70,30 +70,22 @@ public class BaseResponse<T> {
     }
 
     public static <T> BaseResponse<T> noData(T data) {
-        return BaseResponse.<T>builder()
-                .code(StandardResponseCode.NO_DATA_OR_END_OF_LIST.getCode())
-                .message(StandardResponseCode.NO_DATA_OR_END_OF_LIST.getMessage())
-                .data(data)
-                .build();
+        return ok(data);
     }
 
     public static <T> BaseResponse<T> paged(T data, int requestedPage, boolean empty) {
-        if (requestedPage > 1 && empty) {
-            return noData(data);
-        }
         return ok(data);
     }
 
     public static BaseResponse<ErrorDetail> error(ErrorCode errorCode) {
-        return error(errorCode, errorCode.getMessage());
+        return error(errorCode, (ErrorDetail) null);
     }
 
-    public static BaseResponse<ErrorDetail> error(ErrorCode errorCode, String detail) {
-        String resolvedDetail = (detail != null && !detail.isBlank()) ? detail : errorCode.getMessage();
+    public static BaseResponse<ErrorDetail> error(ErrorCode errorCode, ErrorDetail detail) {
         return BaseResponse.<ErrorDetail>builder()
                 .code(errorCode.getCode())
                 .message(errorCode.getStandardMessage())
-                .data(new ErrorDetail(errorCode.name(), resolvedDetail))
+                .data(detail)
                 .build();
     }
 }
