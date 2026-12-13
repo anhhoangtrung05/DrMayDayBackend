@@ -89,8 +89,22 @@ class RoleControllerTest {
                             2, 5, 6, 2));
             mockMvc.perform(get("/api/v1/roles").param("keyword", "doc").param("page", "2").param("page_size", "5"))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.items[0].role_name").value("doctor"))
                     .andExpect(jsonPath("$.data.page").value(2));
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Danh sách vai trò trang > 1 rỗng trả về mã 9994")
+        void listRoles_pastEndPage_returnsNoDataCode() throws Exception {
+            when(roleService.listRoles(null, 2, 20))
+                    .thenReturn(new RbacPageResponse<>(List.of(), 2, 20, 3, 1));
+
+            mockMvc.perform(get("/api/v1/roles").param("page", "2").param("page_size", "20"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("9994"))
+                    .andExpect(jsonPath("$.message").value("No Data or end of list data"))
+                    .andExpect(jsonPath("$.data.items").isEmpty());
         }
     }
 

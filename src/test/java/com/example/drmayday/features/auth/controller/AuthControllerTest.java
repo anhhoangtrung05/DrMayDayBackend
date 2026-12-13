@@ -28,6 +28,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -189,10 +190,11 @@ class AuthControllerTest {
                                     {"login_identifier":"0912345678","password":"Password123!"}
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"))
-                    .andExpect(jsonPath("$.message").value("Exception error."))
-                    .andExpect(jsonPath("$.data.error_key").value("INTERNAL_SERVER_ERROR"))
-                    .andExpect(jsonPath("$.data.detail").value("Lỗi hệ thống nội bộ"));
+                    .andExpect(jsonPath("$.code").value("1005"))
+                    .andExpect(jsonPath("$.message").value("Unknown error."))
+                    .andExpect(jsonPath("$.data.error_key").value("UNKNOWN_ERROR"))
+                    .andExpect(jsonPath("$.data.detail").value(
+                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
         }
     }
 
@@ -236,10 +238,10 @@ class AuthControllerTest {
             mockMvc.perform(post(BASE_URL + "/logout")
                             .header("Authorization", BEARER_TOKEN))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"))
-                    .andExpect(jsonPath("$.message").value("Exception error."))
-                    .andExpect(jsonPath("$.data.detail").value("Lỗi hệ thống nội bộ"));
+                    .andExpect(jsonPath("$.code").value("1005"))
+                    .andExpect(jsonPath("$.message").value("Unknown error."))
+                    .andExpect(jsonPath("$.data.detail").value(
+                            matchesPattern("^Lỗi không xác định \\(Mã tra cứu: [0-9a-f]{8}\\)$")));
         }
     }
 
@@ -307,7 +309,7 @@ class AuthControllerTest {
                                     {"phone_number":"0912345678"}
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -397,7 +399,7 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
@@ -471,7 +473,7 @@ class AuthControllerTest {
                                     }
                                     """))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 

@@ -99,5 +99,21 @@ class ErrorCodeTest {
             assertEquals("MEDICAL_RECORD_NOT_FOUND", response.getData().errorKey());
             assertEquals("Không tìm thấy hồ sơ #99", response.getData().detail());
         }
+
+        @Test
+        @DisplayName("[Happy Path] BaseResponse.paged trả về 9994 khi trang > 1 hết dữ liệu và giữ 1000 ở trang 1")
+        void baseResponsePaged_returnsNoDataOnlyPastFirstPageWhenEmpty() {
+            BaseResponse<String> emptyPage1 = BaseResponse.paged("empty-page-1", 1, true);
+            assertEquals("1000", emptyPage1.getCode());
+            assertEquals("Thành công", emptyPage1.getMessage());
+
+            BaseResponse<String> nonEmptyPage2 = BaseResponse.paged("items-page-2", 2, false);
+            assertEquals("1000", nonEmptyPage2.getCode());
+
+            BaseResponse<String> emptyPage2 = BaseResponse.paged("empty-page-2", 2, true);
+            assertEquals("9994", emptyPage2.getCode());
+            assertEquals("No Data or end of list data", emptyPage2.getMessage());
+            assertEquals("empty-page-2", emptyPage2.getData());
+        }
     }
 }

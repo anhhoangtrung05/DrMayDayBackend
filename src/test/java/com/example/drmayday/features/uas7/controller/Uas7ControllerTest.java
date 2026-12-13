@@ -90,7 +90,7 @@ class Uas7ControllerTest {
 
             mockMvc.perform(get("/api/v1/uas7-scores/eligibility"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("1004"));
+                    .andExpect(jsonPath("$.code").value("9994"));
         }
     }
 
@@ -216,7 +216,7 @@ class Uas7ControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"iss_score\":2}"))
                     .andExpect(status().isInternalServerError())
-                    .andExpect(jsonPath("$.code").value("9999"));
+                    .andExpect(jsonPath("$.code").value("1005"));
         }
     }
 
