@@ -3,6 +3,7 @@ package com.example.drmayday.features.prescription.service.impl;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.SecurityUtils;
+import com.example.drmayday.entity.Medication;
 import com.example.drmayday.entity.MedicationDiscontinuation;
 import com.example.drmayday.entity.Prescription;
 import com.example.drmayday.entity.PrescriptionItem;
@@ -105,7 +106,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 .build());
 
         List<PrescriptionItem> items = saveItems(prescription.getPrescriptionId(), req.getItems());
-        return PrescriptionResponse.from(prescription, items);
+        return PrescriptionResponse.from(prescription, items, medicineNames(items));
     }
 
     /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, status, date-range, and pagination filters. */
@@ -152,8 +153,11 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 .findByPrescriptionIdInOrderByPrescriptionItemIdAsc(ids).stream()
             .collect(Collectors.groupingBy(item -> item.getPrescriptionId()));
 
+        Map<String, String> medicineNames = medicineNames(
+                itemsByPrescription.values().stream().flatMap(List::stream).toList());
         return prescriptions.stream()
-                .map(p -> PrescriptionResponse.from(p, itemsByPrescription.getOrDefault(p.getPrescriptionId(), List.of())))
+                .map(p -> PrescriptionResponse.from(p,
+                        itemsByPrescription.getOrDefault(p.getPrescriptionId(), List.of()), medicineNames))
                 .toList();
     }
 
@@ -212,7 +216,20 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
 
         prescription = prescriptionRepository.save(prescription);
-        return PrescriptionResponse.from(prescription, items);
+        return PrescriptionResponse.from(prescription, items, medicineNames(items));
+    }
+
+    /** Loads catalog names for every medicine_id in the items with a single query (avoids N+1 lookups). */
+    private Map<String, String> medicineNames(List<PrescriptionItem> items) {
+        Set<String> medicineIds = items.stream()
+                .map(PrescriptionItem::getMedicationId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (medicineIds.isEmpty()) {
+            return Map.of();
+        }
+        return medicationRepository.findAllById(medicineIds).stream()
+                .collect(Collectors.toMap(Medication::getMedicationId, Medication::getMedicationName, (a, b) -> a));
     }
 
     /** PRESCRIPTIONS_UPSERT_STOP_MEDICATION - Replaces all medication-discontinuation instructions for a prescription. */
