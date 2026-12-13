@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +46,8 @@ class LesionPhotoApiIntegrationTest {
 
     private static final String BASE = "/api/v1/lesion-photos";
     private static final String URL = "http://files.test/a.jpg";
+    /** Local storage (the default provider) hands out a signed download link instead of the stored URL. */
+    private static final String SIGNED_FILE_URL = "http://localhost/api/v1/files/attachments/a.jpg?expires=";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenProvider jwtTokenProvider;
@@ -221,7 +224,7 @@ class LesionPhotoApiIntegrationTest {
                     .andExpect(jsonPath("$.data.local_auas_index").value(3.1))
                     .andExpect(jsonPath("$.data.created_at").isNotEmpty())
                     .andExpect(jsonPath("$.data.attachment.attachment_id").value(attachmentId))
-                    .andExpect(jsonPath("$.data.attachment.file_url").value(URL));
+                    .andExpect(jsonPath("$.data.attachment.file_url").value(startsWith(SIGNED_FILE_URL)));
 
             assertEquals(1, count("anhchuptonthuong", "ma_dot_ton_thuong_da", episodeId));
         }
@@ -407,7 +410,7 @@ class LesionPhotoApiIntegrationTest {
                     .andExpect(jsonPath("$.data[1].photo_id").value(middle))
                     .andExpect(jsonPath("$.data[2].photo_id").value(middleTie))
                     .andExpect(jsonPath("$.data[3].photo_id").value(late))
-                    .andExpect(jsonPath("$.data[0].attachment.file_url").value(URL));
+                    .andExpect(jsonPath("$.data[0].attachment.file_url").value(startsWith(SIGNED_FILE_URL)));
             call(get(BASE).param("location_id", String.valueOf(locationId)), owner)
                     .andExpect(jsonPath("$.data.length()").value(2))
                     .andExpect(jsonPath("$.data[0].photo_id").value(early))
@@ -481,7 +484,7 @@ class LesionPhotoApiIntegrationTest {
                     .andExpect(jsonPath("$.data.diem_ngua_nrs").value(4))
                     .andExpect(jsonPath("$.data.episode_id").value(episodeId))
                     .andExpect(jsonPath("$.data.location_id").value(locationId))
-                    .andExpect(jsonPath("$.data.attachment.file_url").value(URL));
+                    .andExpect(jsonPath("$.data.attachment.file_url").value(startsWith(SIGNED_FILE_URL)));
             listByEpisode(owner)
                     .andExpect(jsonPath("$.data[0].progression_stage").value("peak"))
                     .andExpect(jsonPath("$.data[0].photo_url").doesNotExist());
@@ -498,7 +501,7 @@ class LesionPhotoApiIntegrationTest {
             call(put(BASE + "/" + id).contentType(MediaType.APPLICATION_JSON), owner).andExpect(status().isOk());
             call(put(BASE + "/" + id), owner, "{\"diem_ngua_nrs\":null}")
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.attachment.file_url").value(URL));
+                    .andExpect(jsonPath("$.data.attachment.file_url").value(startsWith(SIGNED_FILE_URL)));
             entityManager.flush();
             assertEquals(before, jdbcTemplate.queryForObject(query, OffsetDateTime.class, id));
 

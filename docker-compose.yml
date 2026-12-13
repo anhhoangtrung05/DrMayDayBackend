@@ -69,7 +69,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      STORAGE_PROVIDER: minio
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-minio}
+      STORAGE_UPLOAD_DIR: /app/uploads/attachments
+      # Host used in local signed download URLs; blank = the host of the incoming request.
+      STORAGE_PUBLIC_BASE_URL: ${STORAGE_PUBLIC_BASE_URL:-}
+      STORAGE_SIGNED_URL_EXPIRY_MINUTES: ${STORAGE_SIGNED_URL_EXPIRY_MINUTES:-15}
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
@@ -82,8 +86,11 @@ services:
       SERVER_PORT: 8080
     ports:
       - "${APP_HOST_PORT:-8080}:8080"
+    volumes:
+      - app_uploads:/app/uploads
 
 volumes:
   postgres_data:
   redis_data:
   minio_data:
+  app_uploads:
