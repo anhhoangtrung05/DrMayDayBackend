@@ -61,6 +61,10 @@ app:
       secret-key: ${MINIO_SECRET_KEY:}
       bucket: ${MINIO_BUCKET:drmayday}
       public-url-prefix: ${MINIO_PUBLIC_URL_PREFIX:http://localhost:9000/drmayday}
+      # Presigned download URLs are signed for the host clients use, which differs from the in-Docker endpoint.
+      public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
+      region: ${MINIO_REGION:us-east-1}
+      presigned-url-expiry-minutes: ${MINIO_PRESIGNED_URL_EXPIRY_MINUTES:15}
   triage:
     questionnaire-version: ${TRIAGE_QUESTIONNAIRE_VERSION:APP_GD1_V1}
     default-emergency-phone: ${TRIAGE_DEFAULT_EMERGENCY_PHONE:115}

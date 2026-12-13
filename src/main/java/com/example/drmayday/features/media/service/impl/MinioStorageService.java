@@ -5,11 +5,13 @@ import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.features.media.service.StorageService;
 import io.minio.MinioClient;
 import io.minio.BucketExistsArgs;
+import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.MinioException;
+import io.minio.http.Method;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.UUID;
 
 @Service
@@ -28,15 +31,28 @@ public class MinioStorageService implements StorageService {
 
     private static final Logger log = LoggerFactory.getLogger(MinioStorageService.class);
 
+    /** S3 presigned URLs are valid for at most 7 days. */
+    private static final Duration MAX_PRESIGNED_EXPIRY = Duration.ofDays(7);
+
     private final MinioClient minioClient;
+    private final MinioClient urlSigner;
     private final String bucket;
     private final String publicUrlPrefix;
+    private final Duration presignedUrlExpiry;
 
     public MinioStorageService(
             MinioClient minioClient,
+            MinioStorageConfiguration.MinioUrlSigner urlSigner,
             @Value("${app.storage.minio.bucket}") String bucket,
-            @Value("${app.storage.minio.public-url-prefix}") String publicUrlPrefix) {
+            @Value("${app.storage.minio.public-url-prefix}") String publicUrlPrefix,
+            @Value("${app.storage.minio.presigned-url-expiry-minutes:15}") long presignedUrlExpiryMinutes) {
+        Duration expiry = Duration.ofMinutes(presignedUrlExpiryMinutes);
+        if (expiry.isNegative() || expiry.isZero() || expiry.compareTo(MAX_PRESIGNED_EXPIRY) > 0) {
+            throw new IllegalStateException("app.storage.minio.presigned-url-expiry-minutes must be between 1 and 10080");
+        }
         this.minioClient = minioClient;
+        this.urlSigner = urlSigner.client();
+        this.presignedUrlExpiry = expiry;
         this.bucket = bucket;
         this.publicUrlPrefix = publicUrlPrefix.endsWith("/")
                 ? publicUrlPrefix.substring(0, publicUrlPrefix.length() - 1)
@@ -88,6 +104,28 @@ public class MinioStorageService implements StorageService {
             if (!"BucketAlreadyExists".equals(code) && !"BucketAlreadyOwnedByYou".equals(code)) {
                 throw ex;
             }
+        }
+    }
+
+    /**
+     * The bucket is private, so the stored public URL is not readable by clients (MinIO answers 403 AccessDenied).
+     * Returns a presigned GET URL valid for {@code app.storage.minio.presigned-url-expiry-minutes} instead.
+     */
+    @Override
+    public String accessUrl(String storagePath, String storedUrl) {
+        if (storagePath == null || storagePath.isBlank()) {
+            return storedUrl;
+        }
+        try {
+            return urlSigner.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                    .method(Method.GET)
+                    .bucket(bucket)
+                    .object(storagePath)
+                    .expiry((int) presignedUrlExpiry.toSeconds())
+                    .build());
+        } catch (MinioException | IOException | InvalidKeyException | NoSuchAlgorithmException ex) {
+            log.error("Failed to presign media object {} in MinIO bucket {}", storagePath, bucket, ex);
+            throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Không thể tạo đường dẫn tải tệp");
         }
     }
 
