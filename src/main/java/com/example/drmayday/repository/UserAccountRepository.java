@@ -31,6 +31,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     boolean existsByPerson_PersonId(Long personId);
 
+    boolean existsByPerson_PhoneNumber(String phoneNumber);
+
     @Override
     @EntityGraph(attributePaths = {"person", "role"})
     Optional<UserAccount> findById(Long accountId);

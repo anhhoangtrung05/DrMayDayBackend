@@ -8,8 +8,6 @@ import jakarta.validation.constraints.AssertTrue;
 import java.time.LocalDate;
 
 public record UpdateAdminPatientRequest(
-        @JsonProperty("his_code") @Pattern(regexp = ".*\\S.*", message = "INVALID_PARAMETER_VALUE") @Size(max = 50, message = "INVALID_PARAMETER_VALUE")
-        String hisCode,
         @JsonProperty("occupation")
         @Pattern(regexp = "^(Cong nhan|Nong dan|Hoc sinh - Sinh vien|Can bo cong chuc|Khac)$", message = "INVALID_PARAMETER_VALUE")
         String occupation,
@@ -22,7 +20,7 @@ public record UpdateAdminPatientRequest(
         @JsonProperty("emergency_contact_phone_number") @Pattern(regexp = "^[0-9]{10}$", message = "INVALID_PHONE_NUMBER_FORMAT")
         String emergencyContactPhoneNumber) {
     public boolean hasUpdates() {
-        return hisCode != null || occupation != null || ethnicity != null || healthInsuranceNumber != null
+        return occupation != null || ethnicity != null || healthInsuranceNumber != null
                 || healthInsuranceValidUntil != null || emergencyContactNameAndAddress != null
                 || emergencyContactPhoneNumber != null;
     }

@@ -30,10 +30,13 @@ public enum ErrorCode {
     // Account, profile, topology resource, and authorization errors
     TOKEN_INVALID(StandardResponseCode.TOKEN_INVALID, "Token không hợp lệ", HttpStatus.UNAUTHORIZED),
     TOKEN_EXPIRED(StandardResponseCode.TOKEN_INVALID, "Token đã hết hạn", HttpStatus.UNAUTHORIZED),
+    REFRESH_TOKEN_INVALID(StandardResponseCode.TOKEN_INVALID, "Refresh token không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED),
     USER_NOT_AUTHENTICATED(StandardResponseCode.TOKEN_INVALID, "Người dùng chưa được xác thực", HttpStatus.UNAUTHORIZED),
     CODE_VERIFY_INCORRECT(StandardResponseCode.CODE_VERIFY_INCORRECT, "Mã xác thực không đúng", HttpStatus.BAD_REQUEST),
     NO_DATA_OR_END_OF_LIST(StandardResponseCode.NO_DATA_OR_END_OF_LIST, "Không có dữ liệu hoặc đã hết danh sách", HttpStatus.NOT_FOUND),
     USER_PHONE_ALREADY_EXISTS(StandardResponseCode.USER_EXISTED, "Số điện thoại người dùng đã tồn tại", HttpStatus.CONFLICT),
+    USERNAME_ALREADY_EXISTS(StandardResponseCode.USER_EXISTED, "Tên đăng nhập đã tồn tại", HttpStatus.CONFLICT),
+    PATIENT_ROLE_NOT_CONFIGURED(StandardResponseCode.EXCEPTION_ERROR, "Hệ thống chưa cấu hình vai trò bệnh nhân", HttpStatus.INTERNAL_SERVER_ERROR),
     USER_ACCOUNT_NOT_FOUND(StandardResponseCode.OBJECT_NOT_EXISTED, "Không tìm thấy tài khoản người dùng", HttpStatus.NOT_FOUND),
     PASSWORD_INCORRECT(StandardResponseCode.USER_NOT_VALIDATED, "Mật khẩu không chính xác", HttpStatus.UNAUTHORIZED),
     PATIENT_PROFILE_NOT_FOUND(StandardResponseCode.OBJECT_NOT_EXISTED, "Không tìm thấy hồ sơ bệnh nhân", HttpStatus.NOT_FOUND),

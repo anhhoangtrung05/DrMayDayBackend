@@ -7,8 +7,12 @@ import com.example.drmayday.features.auth.dto.ChangePasswordRequest;
 import com.example.drmayday.features.auth.dto.ForgotPasswordRequest;
 import com.example.drmayday.features.auth.dto.LoginRequest;
 import com.example.drmayday.features.auth.dto.LoginResponse;
+import com.example.drmayday.features.auth.dto.RefreshTokenRequest;
+import com.example.drmayday.features.auth.dto.RegisterPatientRequest;
+import com.example.drmayday.features.auth.dto.RegisterPatientResponse;
 import com.example.drmayday.features.auth.dto.ResetPasswordRequest;
 import com.example.drmayday.features.auth.service.AuthService;
+import com.example.drmayday.features.auth.service.PatientRegistrationService;
 import com.example.drmayday.features.security.JwtAuthenticationFilter;
 import com.example.drmayday.features.security.SecurityConfig;
 import org.junit.jupiter.api.DisplayName;
@@ -72,6 +76,100 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private PatientRegistrationService patientRegistrationService;
+
+    @Nested
+    @DisplayName("AUTH_REGISTER_PATIENT")
+    class RegisterPatientTests {
+
+        private static final String VALID_BODY = """
+                {"full_name":"Nguyễn Văn A","phone_number":"0912345678","username":"patient.a",
+                 "password":"Secret123","confirm_password":"Secret123",
+                 "date_of_birth":"1990-01-02","gender":"Nam"}
+                """;
+
+        @Test
+        @DisplayName("[Happy Path] Valid sign-up — returns 201 with the created patient account")
+        void registerPatient_validRequest_returnsCreated() throws Exception {
+            when(patientRegistrationService.registerPatient(any(RegisterPatientRequest.class)))
+                    .thenReturn(new RegisterPatientResponse(7L, 42L, "patient.a", "Nguyễn Văn A", PHONE,
+                            "benh_nhan", true, null));
+
+            mockMvc.perform(post(BASE_URL + "/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_BODY))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.data.user_id").value(7))
+                    .andExpect(jsonPath("$.data.person_id").value(42))
+                    .andExpect(jsonPath("$.data.role_name").value("benh_nhan"))
+                    .andExpect(jsonPath("$.data.access_token").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Client sends a staff role — role fields are ignored by the request DTO")
+        void registerPatient_roleSupplied_isIgnored() throws Exception {
+            when(patientRegistrationService.registerPatient(any(RegisterPatientRequest.class)))
+                    .thenReturn(new RegisterPatientResponse(7L, 42L, "patient.a", "Nguyễn Văn A", PHONE,
+                            "benh_nhan", true, null));
+
+            mockMvc.perform(post(BASE_URL + "/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"full_name":"Nguyễn Văn A","phone_number":"0912345678","username":"patient.a",
+                                     "password":"Secret123","confirm_password":"Secret123",
+                                     "role_id":2,"role_name":"bac_si"}
+                                    """))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.role_name").value("benh_nhan"));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Missing username — returns 400 without calling the service")
+        void registerPatient_missingUsername_returnsBadRequest() throws Exception {
+            mockMvc.perform(post(BASE_URL + "/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"full_name":"Nguyễn Văn A","phone_number":"0912345678",
+                                     "password":"Secret123","confirm_password":"Secret123"}
+                                    """))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1002"));
+
+            verify(patientRegistrationService, never()).registerPatient(any());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Invalid phone and too-short password — returns 400 without calling the service")
+        void registerPatient_invalidValues_returnsBadRequest() throws Exception {
+            mockMvc.perform(post(BASE_URL + "/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"full_name":"Nguyễn Văn A","phone_number":"09123","username":"patient.a",
+                                     "password":"123","confirm_password":"123"}
+                                    """))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1004"));
+
+            verify(patientRegistrationService, never()).registerPatient(any());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Username already exists — returns 409 conflict")
+        void registerPatient_duplicateUsername_returnsConflict() throws Exception {
+            when(patientRegistrationService.registerPatient(any(RegisterPatientRequest.class)))
+                    .thenThrow(new AppException(ErrorCode.USERNAME_ALREADY_EXISTS));
+
+            mockMvc.perform(post(BASE_URL + "/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_BODY))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("9996"))
+                    .andExpect(jsonPath("$.data.error_key").value("USERNAME_ALREADY_EXISTS"));
+        }
+    }
 
     @Nested
     @DisplayName("AUTH_LOGIN")
@@ -199,6 +297,55 @@ class AuthControllerTest {
     }
 
     @Nested
+    @DisplayName("AUTH_REFRESH_TOKEN")
+    class RefreshTokenTests {
+
+        @Test
+        @DisplayName("[Happy Path] Valid refresh token — returns new access and refresh tokens")
+        void refreshToken_valid_returnsNewTokens() throws Exception {
+            when(authService.refreshToken(new RefreshTokenRequest("refresh-token-1")))
+                    .thenReturn(new LoginResponse("new-access", "Bearer", 3600, "refresh-token-2", 604800,
+                            new LoginResponse.UserInfo(42L, 9L, "test-user", "Test User", PHONE, 7L, "admin", true)));
+
+            mockMvc.perform(post(BASE_URL + "/refresh-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refresh_token\":\"refresh-token-1\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.data.access_token").value("new-access"))
+                    .andExpect(jsonPath("$.data.refresh_token").value("refresh-token-2"))
+                    .andExpect(jsonPath("$.data.refresh_expires_in").value(604800))
+                    .andExpect(jsonPath("$.data.user.user_id").value(42));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Missing refresh_token — returns 400 without calling the service")
+        void refreshToken_missingToken_returnsBadRequest() throws Exception {
+            mockMvc.perform(post(BASE_URL + "/refresh-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1002"));
+
+            verify(authService, never()).refreshToken(any());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Invalid or reused refresh token — returns 401")
+        void refreshToken_invalidToken_returnsUnauthorized() throws Exception {
+            when(authService.refreshToken(any(RefreshTokenRequest.class)))
+                    .thenThrow(new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
+
+            mockMvc.perform(post(BASE_URL + "/refresh-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refresh_token\":\"used-token\"}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("9998"))
+                    .andExpect(jsonPath("$.data.error_key").value("REFRESH_TOKEN_INVALID"));
+        }
+    }
+
+    @Nested
     @DisplayName("AUTH_LOGOUT")
     class LogoutTests {
 
@@ -213,27 +360,40 @@ class AuthControllerTest {
                     .andExpect(jsonPath("$.message").value("Đăng xuất thành công"))
                     .andExpect(jsonPath("$.data").doesNotExist());
 
-            verify(authService).logout(BEARER_TOKEN);
+            verify(authService).logout(BEARER_TOKEN, null);
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Refresh token in body — forwarded so it is revoked too")
+        void logout_refreshTokenInBody_forwardsRefreshToken() throws Exception {
+            mockMvc.perform(post(BASE_URL + "/logout")
+                            .header("Authorization", BEARER_TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refresh_token\":\"refresh-token-1\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"));
+
+            verify(authService).logout(BEARER_TOKEN, "refresh-token-1");
         }
 
         @Test
         @DisplayName("[Unhappy Path] Authorization header omitted — returns authentication error")
         void logout_authorizationHeaderOmitted_returnsAuthenticationError() throws Exception {
             doThrow(new AppException(ErrorCode.USER_NOT_AUTHENTICATED))
-                    .when(authService).logout(null);
+                    .when(authService).logout(null, null);
 
             mockMvc.perform(post(BASE_URL + "/logout"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("9998"));
 
-            verify(authService).logout(null);
+            verify(authService).logout(null, null);
         }
 
         @Test
         @DisplayName("[Exception Path] Service throws unexpected exception — returns standard server error")
         void logout_serviceThrows_returnsStandardServerError() throws Exception {
             doThrow(new IllegalStateException("service unavailable"))
-                    .when(authService).logout(BEARER_TOKEN);
+                    .when(authService).logout(BEARER_TOKEN, null);
 
             mockMvc.perform(post(BASE_URL + "/logout")
                             .header("Authorization", BEARER_TOKEN))

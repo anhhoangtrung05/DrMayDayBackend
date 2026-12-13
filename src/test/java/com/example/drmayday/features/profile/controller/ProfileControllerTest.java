@@ -95,7 +95,7 @@ class ProfileControllerTest {
                     .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.person_id").value(PERSON_ID))
                     .andExpect(jsonPath("$.data.full_name").value("Test Person"))
-                    .andExpect(jsonPath("$.data.date_of_birth").value("1990-02-28"))
+                    .andExpect(jsonPath("$.data.date_of_birth").value(1990))
                     .andExpect(jsonPath("$.data.gender").value("Nam"))
                     .andExpect(jsonPath("$.data.phone_number").value("0912345678"))
                     .andExpect(jsonPath("$.data.province_city").value("Hà Nội"))
@@ -256,7 +256,7 @@ class ProfileControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.person_id").value(PERSON_ID))
-                    .andExpect(jsonPath("$.data.his_code").value("HIS-1"))
+                    .andExpect(jsonPath("$.data.his_code").doesNotExist())
                     .andExpect(jsonPath("$.data.occupation").value("Nong dan"))
                     .andExpect(jsonPath("$.data.ethnicity").value("Kinh"))
                     .andExpect(jsonPath("$.data.health_insurance_number").value("BHYT-1"))
@@ -343,7 +343,6 @@ class ProfileControllerTest {
                     ArgumentCaptor.forClass(UpdatePatientProfileRequest.class);
             verify(profileService).updatePatientProfile(eq(ACCOUNT_ID), requestCaptor.capture());
             assertThat(requestCaptor.getValue().getEthnicity()).isEqualTo("Tày");
-            assertThat(requestCaptor.getValue().getHisCode()).isNull();
         }
 
         @Test
@@ -504,7 +503,7 @@ class ProfileControllerTest {
         return new PersonProfileResponse(
                 PERSON_ID,
                 "Test Person",
-                LocalDate.of(1990, 2, 28),
+                1990,
                 "Nam",
                 "0912345678",
                 "Hà Nội",
@@ -517,7 +516,6 @@ class ProfileControllerTest {
     private static PatientProfileResponse patientResponse() {
         return new PatientProfileResponse(
                 PERSON_ID,
-                "HIS-1",
                 "Nong dan",
                 "Kinh",
                 "BHYT-1",

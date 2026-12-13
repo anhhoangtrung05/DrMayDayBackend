@@ -112,6 +112,11 @@ public class JwtTokenProviderImpl implements JwtTokenProvider {
     }
 
     @Override
+    public long getCurrentTokenVersion(Long userId) {
+        return getTokenVersion(userId);
+    }
+
+    @Override
     public Claims parseAndValidateClaims(String token) {
         if (token == null || token.isBlank()) {
             throw new AppException(ErrorCode.TOKEN_INVALID);
