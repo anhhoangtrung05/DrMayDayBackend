@@ -26,9 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public class AnswerImageServiceImpl implements AnswerImageService {
@@ -140,35 +137,17 @@ public class AnswerImageServiceImpl implements AnswerImageService {
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         checkRecordAccess(record);
 
-        List<AnswerImage> links = answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(answerId);
-        List<Long> missingAttachmentIds = links.stream()
-                .filter(link -> link.getAttachment() == null)
-                .map(AnswerImage::getAttachmentId)
-                .distinct()
-                .toList();
-        Map<Long, Attachment> fallbackAttachments = missingAttachmentIds.isEmpty()
-                ? Map.of()
-                : attachmentRepository.findAllById(missingAttachmentIds).stream()
-                        .collect(Collectors.toMap(Attachment::getAttachmentId, Function.identity()));
-
-        return links.stream()
-                .map(link -> {
-                    Attachment attachment = link.getAttachment() != null
-                            ? link.getAttachment()
-                            : fallbackAttachments.get(link.getAttachmentId());
-                    if (attachment == null) {
-                        throw new AppException(ErrorCode.ATTACHMENT_NOT_FOUND);
-                    }
-                    return AnswerImageItemResponse.builder()
-                            .id(link.getAnswerImageId())
-                            .optionValue(link.getOptionValue())
-                            .attachment(AnswerImageItemResponse.AttachmentDetail.builder()
-                                    .attachmentId(attachment.getAttachmentId())
-                                    .fileUrl(storageService.accessUrl(attachment.getStoragePath(), attachment.getUrl()))
-                                    .fileName(attachment.getOriginalFileName())
-                                    .build())
-                            .build();
-                })
+        return answerImageRepository.findWithAttachmentByAnswerIdOrderByCreatedAtAsc(answerId)
+                .stream()
+                .map(row -> AnswerImageItemResponse.builder()
+                        .id(row.getAnswerImageId())
+                        .optionValue(row.getOptionValue())
+                        .attachment(AnswerImageItemResponse.AttachmentDetail.builder()
+                                .attachmentId(row.getAttachmentId())
+                                .fileUrl(storageService.accessUrl(row.getStoragePath(), row.getUrl()))
+                                .fileName(row.getOriginalFileName())
+                                .build())
+                        .build())
                 .toList();
     }
 

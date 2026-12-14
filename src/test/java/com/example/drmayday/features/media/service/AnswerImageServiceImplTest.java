@@ -338,17 +338,16 @@ class AnswerImageServiceImplTest {
             when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
 
-            Attachment attachment = validAttachment(RECORD_ID);
-            attachment.setOriginalFileName("ton-thuong.png");
-            AnswerImage link = AnswerImage.builder()
-                    .answerImageId(ANSWER_IMAGE_ID)
-                    .answerId(ANSWER_ID)
-                    .attachmentId(ATTACHMENT_ID)
-                    .optionValue("YES")
-                    .attachment(attachment)
-                    .build();
-            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
-                    .thenReturn(List.of(link));
+            AnswerImageRepository.AnswerImageWithAttachment row = new AnswerImageRepository.AnswerImageWithAttachment() {
+                @Override public Long getAnswerImageId() { return ANSWER_IMAGE_ID; }
+                @Override public String getOptionValue() { return "YES"; }
+                @Override public Long getAttachmentId() { return ATTACHMENT_ID; }
+                @Override public String getStoragePath() { return "attachments/img.png"; }
+                @Override public String getUrl() { return "http://localhost:9000/drmayday/attachments/img.png"; }
+                @Override public String getOriginalFileName() { return "ton-thuong.png"; }
+            };
+            when(answerImageRepository.findWithAttachmentByAnswerIdOrderByCreatedAtAsc(ANSWER_ID))
+                    .thenReturn(List.of(row));
             when(storageService.accessUrl("attachments/img.png", "http://localhost:9000/drmayday/attachments/img.png"))
                     .thenReturn("https://signed.example/img.png");
 
@@ -363,39 +362,12 @@ class AnswerImageServiceImplTest {
         }
 
         @Test
-        @DisplayName("[Alternate Path] Khi relation attachment chưa được hydrate trong persistence context vẫn tra được tệp theo attachment_id")
-        void getAnswerImages_unhydratedAttachmentRelation_fallsBackToAttachmentRepository() {
-            givenCallerPerson(PATIENT_ID);
-            when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
-            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
-
-            Attachment attachment = validAttachment(RECORD_ID);
-            attachment.setOriginalFileName("cached.png");
-            AnswerImage linkWithoutHydratedAttachment = AnswerImage.builder()
-                    .answerImageId(ANSWER_IMAGE_ID)
-                    .answerId(ANSWER_ID)
-                    .attachmentId(ATTACHMENT_ID)
-                    .build();
-            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
-                    .thenReturn(List.of(linkWithoutHydratedAttachment));
-            when(attachmentRepository.findAllById(List.of(ATTACHMENT_ID))).thenReturn(List.of(attachment));
-            when(storageService.accessUrl("attachments/img.png", "http://localhost:9000/drmayday/attachments/img.png"))
-                    .thenReturn("https://signed.example/cached.png");
-
-            List<AnswerImageItemResponse> result = service.getAnswerImages(ANSWER_ID);
-
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).getAttachment().getFileName()).isEqualTo("cached.png");
-            assertThat(result.get(0).getAttachment().getFileUrl()).isEqualTo("https://signed.example/cached.png");
-        }
-
-        @Test
         @DisplayName("[Alternate Path] Bác sĩ xem câu trả lời chưa có ảnh trả về danh sách rỗng")
         void getAnswerImages_doctorAndNoImages_returnsEmptyList() {
             setUser(3L, "0900000003", "bac_si");
             when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
-            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
+            when(answerImageRepository.findWithAttachmentByAnswerIdOrderByCreatedAtAsc(ANSWER_ID))
                     .thenReturn(List.of());
 
             List<AnswerImageItemResponse> result = service.getAnswerImages(ANSWER_ID);
@@ -422,7 +394,7 @@ class AnswerImageServiceImplTest {
             assertThatThrownBy(() -> service.getAnswerImages(ANSWER_ID))
                     .isInstanceOfSatisfying(AppException.class,
                             ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
-            verify(answerImageRepository, never()).findByAnswerIdWithAttachmentOrderByCreatedAtAsc(any());
+            verify(answerImageRepository, never()).findWithAttachmentByAnswerIdOrderByCreatedAtAsc(any());
         }
     }
 }
