@@ -50,6 +50,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/triage/red-alert/config").permitAll()
                         // Local-storage downloads are authorized by the HMAC signature in the link, not by a JWT.
                         .requestMatchers(HttpMethod.GET, "/api/v1/files/attachments/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/files/avatars/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/triage/red-alert").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/triage/red-alert/*/emergency-call").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

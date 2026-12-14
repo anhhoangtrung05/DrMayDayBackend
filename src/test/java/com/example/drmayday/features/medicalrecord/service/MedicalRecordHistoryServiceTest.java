@@ -10,6 +10,7 @@ import com.example.drmayday.repository.AcuteUrticariaRecordRepository;
 import com.example.drmayday.repository.AllergyOnsetContextRepository;
 import com.example.drmayday.repository.ChronicUrticariaRecordRepository;
 import com.example.drmayday.repository.ClinicRoomRepository;
+import com.example.drmayday.repository.FormAnswerRepository;
 import com.example.drmayday.repository.InfectionStatusRepository;
 import com.example.drmayday.repository.MedicalRecordRepository;
 import com.example.drmayday.repository.MedicalVisitRepository;
@@ -56,6 +57,7 @@ class MedicalRecordHistoryServiceTest {
     @Mock private InfectionStatusRepository infectionRepo;
     @Mock private PersonRepository personRepo;
     @Mock private ClinicRoomRepository clinicRoomRepo;
+    @Mock private FormAnswerRepository formAnswerRepo;
 
     @InjectMocks
     private MedicalRecordServiceImpl service;

@@ -102,6 +102,9 @@ public enum ErrorCode {
     IMAGE_FILE_REQUIRED(StandardResponseCode.INVALID_REQUEST, "Tệp hình ảnh là bắt buộc", HttpStatus.BAD_REQUEST),
     MAXIMUM_NUMBER_OF_IMAGES(StandardResponseCode.INVALID_REQUEST, "Số lượng ảnh vượt quá giới hạn cho phép", HttpStatus.BAD_REQUEST),
     UPLOAD_FILE_FAILED(StandardResponseCode.INTERNAL_ERROR, "Tải tệp lên thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
+    ANSWER_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy câu trả lời", HttpStatus.NOT_FOUND),
+    ANSWER_IMAGE_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy ảnh câu trả lời", HttpStatus.NOT_FOUND),
+    ANSWER_IMAGE_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Ảnh đã được gắn vào câu trả lời này", HttpStatus.CONFLICT),
 
     // Prescription errors
     PRESCRIPTION_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn thuốc", HttpStatus.NOT_FOUND),
