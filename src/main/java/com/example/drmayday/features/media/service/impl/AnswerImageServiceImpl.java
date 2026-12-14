@@ -9,6 +9,7 @@ import com.example.drmayday.entity.FormAnswer;
 import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Person;
 import com.example.drmayday.entity.UserAccount;
+import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
 import com.example.drmayday.features.media.service.AnswerImageService;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -117,6 +119,36 @@ public class AnswerImageServiceImpl implements AnswerImageService {
             }
             throw ex;
         }
+    }
+
+    /**
+     * MEDIA_GET_ANSWER_IMAGES - Lists images linked to a form answer along with resolved attachment URLs.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<AnswerImageItemResponse> getAnswerImages(Long answerId) {
+        if (answerId == null || answerId <= 0) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "answer_id phải là số nguyên dương");
+        }
+
+        FormAnswer answer = formAnswerRepository.findById(answerId)
+                .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+        MedicalRecord record = medicalRecordRepository.findById(answer.getMedicalRecordId())
+                .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        checkRecordAccess(record);
+
+        return answerImageRepository.findWithAttachmentByAnswerIdOrderByCreatedAtAsc(answerId)
+                .stream()
+                .map(row -> AnswerImageItemResponse.builder()
+                        .id(row.getAnswerImageId())
+                        .optionValue(row.getOptionValue())
+                        .attachment(AnswerImageItemResponse.AttachmentDetail.builder()
+                                .attachmentId(row.getAttachmentId())
+                                .fileUrl(storageService.accessUrl(row.getStoragePath(), row.getUrl()))
+                                .fileName(row.getOriginalFileName())
+                                .build())
+                        .build())
+                .toList();
     }
 
     /**

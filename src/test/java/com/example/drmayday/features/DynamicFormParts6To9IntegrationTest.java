@@ -245,6 +245,31 @@ class DynamicFormParts6To9IntegrationTest {
             long answerImageId = objectMapper.readTree(createBody).get("data").get("answer_image_id").asLong();
             assertTrue(objectMapper.readTree(createBody).get("data").get("file_url").asString().contains("/api/v1/files/attachments/"));
 
+            String listBody = mockMvc.perform(get("/api/v1/answer-images/" + answerId)
+                            .header("Authorization", patientBearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.data.length()").value(1))
+                    .andExpect(jsonPath("$.data[0].id").value(answerImageId))
+                    .andExpect(jsonPath("$.data[0].option_value").value("YES"))
+                    .andExpect(jsonPath("$.data[0].attachment.attachment_id").value(attachmentId))
+                    .andExpect(jsonPath("$.data[0].attachment.file_name").value("answer-pic.png"))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            String listedFileUrl = objectMapper.readTree(listBody)
+                    .get("data").get(0).get("attachment").get("file_url").asString();
+            assertTrue(listedFileUrl.startsWith("http://api.test/api/v1/files/attachments/"), listedFileUrl);
+
+            MockHttpServletResponse downloadedAttachment = mockMvc.perform(
+                            get(listedFileUrl.substring("http://api.test".length())))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse();
+            assertArrayEquals(PNG, downloadedAttachment.getContentAsByteArray());
+
+            mockMvc.perform(get("/api/v1/answer-images/999999999")
+                            .header("Authorization", patientBearer))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("1004"));
+
             mockMvc.perform(post("/api/v1/answer-images")
                             .header("Authorization", patientBearer)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -256,6 +281,11 @@ class DynamicFormParts6To9IntegrationTest {
                             .header("Authorization", patientBearer))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"));
+
+            mockMvc.perform(get("/api/v1/answer-images/" + answerId)
+                            .header("Authorization", patientBearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.length()").value(0));
 
             Integer attachmentCount = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM tepdinhkem WHERE ma_tep_dinh_kem = ?", Integer.class, attachmentId);

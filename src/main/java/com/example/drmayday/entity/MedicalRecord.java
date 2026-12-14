@@ -20,7 +20,6 @@ public class MedicalRecord {
     @Column(name = "ma_ho_so", nullable = false) private Long medicalRecordId;
     @Column(name = "ma_benh_nhan", nullable = false) private Long patientId;
     @Column(name = "loai_benh_an", nullable = false) private String medicalRecordType;
-    @Column(name = "ma_mau_phieu", length = 100) private String templateId;
     @Column(name = "ma_subtype_cap", insertable = false, updatable = false) private Long acuteSubtypeId;
     @Column(name = "ma_subtype_man", insertable = false, updatable = false) private Long chronicSubtypeId;
     @Column(name = "thoi_diem_kham_lan_dau") private OffsetDateTime firstVisitAt;
