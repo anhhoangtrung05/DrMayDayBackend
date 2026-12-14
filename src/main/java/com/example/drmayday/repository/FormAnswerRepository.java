@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface FormAnswerRepository extends JpaRepository<FormAnswer, Long> {
 
+    /** Used when deleting a medical record; fk_cautraloi_hosobenhan also cascades. */
+    void deleteByMedicalRecordId(Long medicalRecordId);
+
     List<FormAnswer> findByMedicalRecordIdOrderByAnswerIdAsc(Long medicalRecordId);
 
     List<FormAnswer> findByMedicalRecordIdAndQuestionIdIn(Long medicalRecordId, Collection<String> questionIds);

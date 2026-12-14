@@ -26,6 +26,8 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
     Optional<MedicalRecord> findFirstByPatientIdAndMedicalRecordTypeAndStatusNotInOrderByMedicalRecordIdDesc(
             Long patientId, String medicalRecordType, Collection<String> statuses);
 
+    Optional<MedicalRecord> findFirstByPatientIdOrderByMedicalRecordIdDesc(Long patientId);
+
     @Query("SELECT m FROM MedicalRecord m WHERE " +
            "(:patientId IS NULL OR m.patientId = :patientId) AND " +
            "(:type IS NULL OR m.medicalRecordType = :type) AND " +

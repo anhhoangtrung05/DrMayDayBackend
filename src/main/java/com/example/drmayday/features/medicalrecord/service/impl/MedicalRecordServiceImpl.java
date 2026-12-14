@@ -44,6 +44,7 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
     private final InfectionStatusRepository infectionRepo;
     private final PersonRepository personRepo;
     private final ClinicRoomRepository clinicRoomRepo;
+    private final FormAnswerRepository formAnswerRepo;
 
     public MedicalRecordServiceImpl(MedicalRecordRepository medicalRecordRepo,
                                      AcuteUrticariaRecordRepository acuteRepo,
@@ -55,7 +56,8 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                                      PreviousDiseaseEpisodeRepository previousEpisodesRepo,
                                      InfectionStatusRepository infectionRepo,
                                      PersonRepository personRepo,
-                                     ClinicRoomRepository clinicRoomRepo) {
+                                     ClinicRoomRepository clinicRoomRepo,
+                                     FormAnswerRepository formAnswerRepo) {
         this.medicalRecordRepo = medicalRecordRepo;
         this.acuteRepo = acuteRepo;
         this.chronicRepo = chronicRepo;
@@ -67,6 +69,7 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
         this.infectionRepo = infectionRepo;
         this.personRepo = personRepo;
         this.clinicRoomRepo = clinicRoomRepo;
+        this.formAnswerRepo = formAnswerRepo;
     }
 
     /** MEDICAL_RECORDS_CREATE_MEDICAL_RECORD - Creates a patient medical record, derives its CAP or MAN type using the six-week classification threshold, and initializes the matching empty subtype. */
@@ -234,6 +237,7 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
 
         try {
+            formAnswerRepo.deleteByMedicalRecordId(id);
             selfHistoryRepo.findByMedicalRecordId(id).ifPresent(selfHistoryRepo::delete);
             allergyRepo.findByMedicalRecordId(id).ifPresent(allergyRepo::delete);
             previousEpisodesRepo.findByMedicalRecordId(id).ifPresent(previousEpisodesRepo::delete);
