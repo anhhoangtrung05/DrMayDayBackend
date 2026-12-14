@@ -4,6 +4,7 @@ import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.exception.GlobalExceptionHandler;
 import com.example.drmayday.common.security.UserPrincipal;
+import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
 import com.example.drmayday.features.media.service.AnswerImageService;
@@ -28,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
@@ -37,6 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -176,6 +179,60 @@ class AnswerImageControllerTest {
             mockMvc.perform(delete("/api/v1/answer-images/999").with(user(patient())))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("1004"));
+        }
+    }
+
+    @Nested
+    @DisplayName("MEDIA_GET_ANSWER_IMAGES")
+    class GetAnswerImagesTests {
+
+        @Test
+        @DisplayName("[Happy Path] Lấy danh sách ảnh câu trả lời trả 200 với attachment detail")
+        void getAnswerImages_validId_returnsItems() throws Exception {
+            AnswerImageItemResponse item = AnswerImageItemResponse.builder()
+                    .id(10L)
+                    .optionValue("YES")
+                    .attachment(AnswerImageItemResponse.AttachmentDetail.builder()
+                            .attachmentId(300L)
+                            .fileUrl("https://signed.example/img.png")
+                            .fileName("img.png")
+                            .build())
+                    .build();
+            when(answerImageService.getAnswerImages(200L)).thenReturn(List.of(item));
+
+            mockMvc.perform(get("/api/v1/answer-images/200").with(user(patient())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"))
+                    .andExpect(jsonPath("$.data[0].id").value(10))
+                    .andExpect(jsonPath("$.data[0].option_value").value("YES"))
+                    .andExpect(jsonPath("$.data[0].attachment.attachment_id").value(300))
+                    .andExpect(jsonPath("$.data[0].attachment.file_url").value("https://signed.example/img.png"))
+                    .andExpect(jsonPath("$.data[0].attachment.file_name").value("img.png"));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Không tìm thấy answer_id trả 404 mã 1004")
+        void getAnswerImages_notFound_returnsNotFound() throws Exception {
+            when(answerImageService.getAnswerImages(999L))
+                    .thenThrow(new AppException(ErrorCode.ANSWER_NOT_FOUND));
+
+            mockMvc.perform(get("/api/v1/answer-images/999").with(user(patient())))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("1004"));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] answer_id không phải số trả 400 mã 1001; điều dưỡng bị chặn 403")
+        void getAnswerImages_invalidTypeOrForbiddenRole_returnsClientError() throws Exception {
+            mockMvc.perform(get("/api/v1/answer-images/abc").with(user(patient())))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1001"));
+
+            mockMvc.perform(get("/api/v1/answer-images/200").with(user(nurse())))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("1003"));
+
+            verify(answerImageService, never()).getAnswerImages(any());
         }
     }
 }

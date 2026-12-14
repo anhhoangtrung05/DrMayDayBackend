@@ -1,6 +1,7 @@
 package com.example.drmayday.features.media.controller;
 
 import com.example.drmayday.common.dto.BaseResponse;
+import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
 import com.example.drmayday.features.media.service.AnswerImageService;
@@ -9,11 +10,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/answer-images")
@@ -35,6 +39,16 @@ public class AnswerImageController {
         AnswerImageResponse response = answerImageService.createAnswerImage(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(BaseResponse.created(response));
+    }
+
+    /**
+     * MEDIA_GET_ANSWER_IMAGES - Lists images attached to a specific form answer.
+     */
+    @GetMapping("/{answer_id}")
+    @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','ADMIN')")
+    public ResponseEntity<BaseResponse<List<AnswerImageItemResponse>>> getAnswerImages(
+            @PathVariable("answer_id") Long answerId) {
+        return ResponseEntity.ok(BaseResponse.ok(answerImageService.getAnswerImages(answerId)));
     }
 
     /**

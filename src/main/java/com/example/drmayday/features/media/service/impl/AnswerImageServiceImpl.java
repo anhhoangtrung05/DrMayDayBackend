@@ -9,6 +9,7 @@ import com.example.drmayday.entity.FormAnswer;
 import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Person;
 import com.example.drmayday.entity.UserAccount;
+import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
 import com.example.drmayday.features.media.service.AnswerImageService;
@@ -23,7 +24,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class AnswerImageServiceImpl implements AnswerImageService {
@@ -117,6 +122,54 @@ public class AnswerImageServiceImpl implements AnswerImageService {
             }
             throw ex;
         }
+    }
+
+    /**
+     * MEDIA_GET_ANSWER_IMAGES - Lists images linked to a form answer along with resolved attachment URLs.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<AnswerImageItemResponse> getAnswerImages(Long answerId) {
+        if (answerId == null || answerId <= 0) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "answer_id phải là số nguyên dương");
+        }
+
+        FormAnswer answer = formAnswerRepository.findById(answerId)
+                .orElseThrow(() -> new AppException(ErrorCode.ANSWER_NOT_FOUND));
+        MedicalRecord record = medicalRecordRepository.findById(answer.getMedicalRecordId())
+                .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        checkRecordAccess(record);
+
+        List<AnswerImage> links = answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(answerId);
+        List<Long> missingAttachmentIds = links.stream()
+                .filter(link -> link.getAttachment() == null)
+                .map(AnswerImage::getAttachmentId)
+                .distinct()
+                .toList();
+        Map<Long, Attachment> fallbackAttachments = missingAttachmentIds.isEmpty()
+                ? Map.of()
+                : attachmentRepository.findAllById(missingAttachmentIds).stream()
+                        .collect(Collectors.toMap(Attachment::getAttachmentId, Function.identity()));
+
+        return links.stream()
+                .map(link -> {
+                    Attachment attachment = link.getAttachment() != null
+                            ? link.getAttachment()
+                            : fallbackAttachments.get(link.getAttachmentId());
+                    if (attachment == null) {
+                        throw new AppException(ErrorCode.ATTACHMENT_NOT_FOUND);
+                    }
+                    return AnswerImageItemResponse.builder()
+                            .id(link.getAnswerImageId())
+                            .optionValue(link.getOptionValue())
+                            .attachment(AnswerImageItemResponse.AttachmentDetail.builder()
+                                    .attachmentId(attachment.getAttachmentId())
+                                    .fileUrl(storageService.accessUrl(attachment.getStoragePath(), attachment.getUrl()))
+                                    .fileName(attachment.getOriginalFileName())
+                                    .build())
+                            .build();
+                })
+                .toList();
     }
 
     /**

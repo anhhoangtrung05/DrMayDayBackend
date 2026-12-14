@@ -9,6 +9,7 @@ import com.example.drmayday.entity.FormAnswer;
 import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Person;
 import com.example.drmayday.entity.UserAccount;
+import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
 import com.example.drmayday.features.media.service.impl.AnswerImageServiceImpl;
@@ -31,6 +32,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -322,6 +324,105 @@ class AnswerImageServiceImplTest {
                     .isInstanceOfSatisfying(AppException.class,
                             ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
             verify(answerImageRepository, never()).delete(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("MEDIA_GET_ANSWER_IMAGES")
+    class GetAnswerImagesTests {
+
+        @Test
+        @DisplayName("[Happy Path] Bệnh nhân lấy danh sách ảnh gắn vào câu trả lời kèm chi tiết attachment và file_url đã ký")
+        void getAnswerImages_validOwner_returnsJoinedAttachments() {
+            givenCallerPerson(PATIENT_ID);
+            when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
+
+            Attachment attachment = validAttachment(RECORD_ID);
+            attachment.setOriginalFileName("ton-thuong.png");
+            AnswerImage link = AnswerImage.builder()
+                    .answerImageId(ANSWER_IMAGE_ID)
+                    .answerId(ANSWER_ID)
+                    .attachmentId(ATTACHMENT_ID)
+                    .optionValue("YES")
+                    .attachment(attachment)
+                    .build();
+            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
+                    .thenReturn(List.of(link));
+            when(storageService.accessUrl("attachments/img.png", "http://localhost:9000/drmayday/attachments/img.png"))
+                    .thenReturn("https://signed.example/img.png");
+
+            List<AnswerImageItemResponse> result = service.getAnswerImages(ANSWER_ID);
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getId()).isEqualTo(ANSWER_IMAGE_ID);
+            assertThat(result.get(0).getOptionValue()).isEqualTo("YES");
+            assertThat(result.get(0).getAttachment().getAttachmentId()).isEqualTo(ATTACHMENT_ID);
+            assertThat(result.get(0).getAttachment().getFileUrl()).isEqualTo("https://signed.example/img.png");
+            assertThat(result.get(0).getAttachment().getFileName()).isEqualTo("ton-thuong.png");
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Khi relation attachment chưa được hydrate trong persistence context vẫn tra được tệp theo attachment_id")
+        void getAnswerImages_unhydratedAttachmentRelation_fallsBackToAttachmentRepository() {
+            givenCallerPerson(PATIENT_ID);
+            when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
+
+            Attachment attachment = validAttachment(RECORD_ID);
+            attachment.setOriginalFileName("cached.png");
+            AnswerImage linkWithoutHydratedAttachment = AnswerImage.builder()
+                    .answerImageId(ANSWER_IMAGE_ID)
+                    .answerId(ANSWER_ID)
+                    .attachmentId(ATTACHMENT_ID)
+                    .build();
+            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
+                    .thenReturn(List.of(linkWithoutHydratedAttachment));
+            when(attachmentRepository.findAllById(List.of(ATTACHMENT_ID))).thenReturn(List.of(attachment));
+            when(storageService.accessUrl("attachments/img.png", "http://localhost:9000/drmayday/attachments/img.png"))
+                    .thenReturn("https://signed.example/cached.png");
+
+            List<AnswerImageItemResponse> result = service.getAnswerImages(ANSWER_ID);
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getAttachment().getFileName()).isEqualTo("cached.png");
+            assertThat(result.get(0).getAttachment().getFileUrl()).isEqualTo("https://signed.example/cached.png");
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Bác sĩ xem câu trả lời chưa có ảnh trả về danh sách rỗng")
+        void getAnswerImages_doctorAndNoImages_returnsEmptyList() {
+            setUser(3L, "0900000003", "bac_si");
+            when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
+            when(answerImageRepository.findByAnswerIdWithAttachmentOrderByCreatedAtAsc(ANSWER_ID))
+                    .thenReturn(List.of());
+
+            List<AnswerImageItemResponse> result = service.getAnswerImages(ANSWER_ID);
+
+            assertThat(result).isEmpty();
+            verifyNoInteractions(userAccountRepository);
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Không tìm thấy câu trả lời trả ANSWER_NOT_FOUND, sai ID hoặc sai quyền bị chặn")
+        void getAnswerImages_invalidOrUnauthorized_throwsExpectedError() {
+            assertThatThrownBy(() -> service.getAnswerImages(0L))
+                    .isInstanceOfSatisfying(AppException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PARAMETER_VALUE));
+
+            when(formAnswerRepository.findById(999L)).thenReturn(Optional.empty());
+            assertThatThrownBy(() -> service.getAnswerImages(999L))
+                    .isInstanceOfSatisfying(AppException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ANSWER_NOT_FOUND));
+
+            givenCallerPerson(OTHER_PATIENT_ID);
+            when(formAnswerRepository.findById(ANSWER_ID)).thenReturn(Optional.of(answer()));
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(PATIENT_ID)));
+            assertThatThrownBy(() -> service.getAnswerImages(ANSWER_ID))
+                    .isInstanceOfSatisfying(AppException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
+            verify(answerImageRepository, never()).findByAnswerIdWithAttachmentOrderByCreatedAtAsc(any());
         }
     }
 }
