@@ -24,17 +24,23 @@ public class ExamServiceImpl implements ExamService {
     private final EmployeeRepository employeeRepository;
     private final ClinicRoomRepository clinicRoomRepository;
     private final ExamFindingsService examFindingsService;
+    private final AcuteVisitRepository acuteVisitRepository;
+    private final ChronicVisitRepository chronicVisitRepository;
 
     public ExamServiceImpl(MedicalVisitRepository visitRepository,
                            MedicalRecordRepository recordRepository,
                            EmployeeRepository employeeRepository,
                            ClinicRoomRepository clinicRoomRepository,
-                           ExamFindingsService examFindingsService) {
+                           ExamFindingsService examFindingsService,
+                           AcuteVisitRepository acuteVisitRepository,
+                           ChronicVisitRepository chronicVisitRepository) {
         this.visitRepository = visitRepository;
         this.recordRepository = recordRepository;
         this.employeeRepository = employeeRepository;
         this.clinicRoomRepository = clinicRoomRepository;
         this.examFindingsService = examFindingsService;
+        this.acuteVisitRepository = acuteVisitRepository;
+        this.chronicVisitRepository = chronicVisitRepository;
     }
 
     /** MEDICAL_RECORDS_CREATE_EXAM - Creates an exam under a medical record and initializes the matching empty CAP or MAN exam subtype. */
@@ -79,6 +85,7 @@ public class ExamServiceImpl implements ExamService {
                 .instructions(request.getInstructions())
                 .build();
         visit = visitRepository.saveAndFlush(visit);
+        createEmptySubtype(visit);
 
         return ExamResponse.from(visit);
     }
@@ -165,6 +172,15 @@ public class ExamServiceImpl implements ExamService {
         if (request.getNextVisitPlan() != null) visit.setNextVisitManagement(request.getNextVisitPlan());
         if (request.getInstructions() != null) visit.setInstructions(request.getInstructions());
         return ExamResponse.from(visitRepository.saveAndFlush(visit));
+    }
+
+    /** The foreign key from phienkham to its subtype row is checked at commit, so both rows need the same transaction. */
+    private void createEmptySubtype(MedicalVisit visit) {
+        if ("CAP".equals(visit.getMedicalRecordType())) {
+            acuteVisitRepository.saveAndFlush(AcuteVisit.builder().medicalVisitId(visit.getMedicalVisitId()).build());
+        } else {
+            chronicVisitRepository.saveAndFlush(ChronicVisit.builder().medicalVisitId(visit.getMedicalVisitId()).build());
+        }
     }
 
     private ExamSummaryResponse mapSummary(MedicalVisit visit) {

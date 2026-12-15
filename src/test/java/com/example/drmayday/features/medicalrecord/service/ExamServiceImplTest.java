@@ -3,6 +3,8 @@ package com.example.drmayday.features.medicalrecord.service;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
+import com.example.drmayday.entity.AcuteVisit;
+import com.example.drmayday.entity.ChronicVisit;
 import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.MedicalVisit;
 import com.example.drmayday.features.medicalrecord.dto.CreateExamRequest;
@@ -33,6 +35,8 @@ class ExamServiceImplTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private ClinicRoomRepository clinicRoomRepository;
     @Mock private ExamFindingsService examFindingsService;
+    @Mock private AcuteVisitRepository acuteVisitRepository;
+    @Mock private ChronicVisitRepository chronicVisitRepository;
     @InjectMocks private ExamServiceImpl examService;
 
     @AfterEach
@@ -67,6 +71,31 @@ class ExamServiceImplTest {
             assertEquals(12L, response.getExamId());
             assertEquals(Integer.valueOf(3), response.getVisitNumber());
             assertEquals(42L, response.getDoctorId());
+            verify(acuteVisitRepository).saveAndFlush(argThat((AcuteVisit subtype) -> subtype.getMedicalVisitId().equals(12L)));
+            verifyNoInteractions(chronicVisitRepository);
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Tạo phiên khám cho hồ sơ MAN tạo dòng phienkhamman cùng mã phiên khám")
+        void createExam_chronicRecord_createsChronicSubtype() {
+            UserPrincipal principal = UserPrincipal.create(5L, 42L, "doctor", "DOCTOR");
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+            when(recordRepository.findById(3L)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(3L).medicalRecordType("MAN").build()));
+            when(employeeRepository.existsById(42L)).thenReturn(true);
+            when(visitRepository.saveAndFlush(any(MedicalVisit.class))).thenAnswer(invocation -> {
+                MedicalVisit visit = invocation.getArgument(0);
+                visit.setMedicalVisitId(12L);
+                return visit;
+            });
+
+            CreateExamRequest request = new CreateExamRequest();
+            request.setRecordId(3L);
+            examService.createExam(request);
+
+            verify(chronicVisitRepository).saveAndFlush(argThat((ChronicVisit subtype) -> subtype.getMedicalVisitId().equals(12L)));
+            verifyNoInteractions(acuteVisitRepository);
         }
 
         @Test
