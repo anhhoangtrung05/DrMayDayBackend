@@ -83,3 +83,5 @@ app:
   triage:
     questionnaire-version: ${TRIAGE_QUESTIONNAIRE_VERSION:APP_GD1_V1}
     default-emergency-phone: ${TRIAGE_DEFAULT_EMERGENCY_PHONE:115}
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}
