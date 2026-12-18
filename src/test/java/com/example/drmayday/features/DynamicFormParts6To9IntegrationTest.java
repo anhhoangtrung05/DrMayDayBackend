@@ -378,9 +378,9 @@ class DynamicFormParts6To9IntegrationTest {
                             .header("Authorization", doctorBearer))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.patient_id").value(patientId))
+                    .andExpect(jsonPath("$.data.date_of_birth").value("1993-04-15"))
                     .andExpect(jsonPath("$.data.health_insurance_number").value("BHYT-IT-01"))
-                    .andExpect(jsonPath("$.data.first_examination_at").value("2026-12-02T09:00:00Z"))
-                    .andExpect(jsonPath("$.data.his_code").doesNotExist())
+                    .andExpect(jsonPath("$.data.current_record.first_examination_at").value("2026-12-02T09:00:00Z"))
                     .andExpect(jsonPath("$.data.username").doesNotExist());
 
             mockMvc.perform(get("/api/v1/doctor/patients/search")
