@@ -279,8 +279,9 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                 : clinicRoomRepo.findAllById(clinicIds).stream()
                     .collect(Collectors.toMap(room -> room.getClinicRoomId(), room -> room.getName()));
         return visits.stream().filter(Objects::nonNull)
-                .map(v -> ExamHistoryResponse.from(v, doctorNames.get(v.getPhysicianId()),
-                        clinicNames.get(v.getClinicRoomId())))
+                .map(v -> ExamHistoryResponse.from(v,
+                        v.getPhysicianId() != null ? doctorNames.get(v.getPhysicianId()) : null,
+                        v.getClinicRoomId() != null ? clinicNames.get(v.getClinicRoomId()) : null))
                 .toList();
     }
 
