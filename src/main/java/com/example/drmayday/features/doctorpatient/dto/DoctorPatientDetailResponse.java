@@ -1,19 +1,20 @@
 package com.example.drmayday.features.doctorpatient.dto;
 
-import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Patient;
 import com.example.drmayday.entity.Person;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 
 public record DoctorPatientDetailResponse(
         @JsonProperty("patient_id") Long patientId,
         @JsonProperty("full_name") String fullName,
+        @JsonProperty("date_of_birth") LocalDate dateOfBirth,
         @JsonProperty("year_of_birth") Integer yearOfBirth,
         @JsonProperty("gender") String gender,
         @JsonProperty("phone") String phone,
+        @JsonProperty("his_code") String hisCode,
+        @JsonProperty("avatar_url") String avatarUrl,
         @JsonProperty("province_city") String provinceCity,
         @JsonProperty("ward_commune") String wardCommune,
         @JsonProperty("street_address") String streetAddress,
@@ -23,18 +24,21 @@ public record DoctorPatientDetailResponse(
         @JsonProperty("health_insurance_valid_until") LocalDate healthInsuranceValidUntil,
         @JsonProperty("emergency_contact_name_and_address") String emergencyContactNameAndAddress,
         @JsonProperty("emergency_contact_phone_number") String emergencyContactPhoneNumber,
-        @JsonProperty("first_examination_at") OffsetDateTime firstExaminationAt,
-        @JsonProperty("outpatient_treatment_start_date") LocalDate outpatientTreatmentStartDate,
-        @JsonProperty("outpatient_treatment_end_date") LocalDate outpatientTreatmentEndDate) {
+        @JsonProperty("current_record") DoctorPatientCurrentRecordResponse currentRecord) {
 
-    public static DoctorPatientDetailResponse from(Patient patient, MedicalRecord latestRecord) {
+    public static DoctorPatientDetailResponse from(
+            Patient patient, String avatarUrl, DoctorPatientCurrentRecordResponse currentRecord) {
         Person person = patient.getPerson();
+        LocalDate birthDate = person != null ? person.getBirthDate() : null;
         return new DoctorPatientDetailResponse(
                 patient.getPatientId(),
                 person != null ? person.getFullName() : null,
-                person != null && person.getBirthDate() != null ? person.getBirthDate().getYear() : null,
+                birthDate,
+                birthDate != null ? birthDate.getYear() : null,
                 person != null ? person.getGender() : null,
                 person != null ? person.getPhoneNumber() : null,
+                patient.getHisCode(),
+                avatarUrl,
                 person != null ? person.getProvinceCity() : null,
                 person != null ? person.getCommuneWard() : null,
                 person != null ? person.getStreetAddress() : null,
@@ -44,8 +48,6 @@ public record DoctorPatientDetailResponse(
                 patient.getHealthInsuranceValidUntil(),
                 patient.getEmergencyContactNameAndAddress(),
                 patient.getEmergencyContactPhone(),
-                latestRecord != null ? latestRecord.getFirstVisitAt() : null,
-                latestRecord != null ? latestRecord.getOutpatientTreatmentStartDate() : null,
-                latestRecord != null ? latestRecord.getOutpatientTreatmentEndDate() : null);
+                currentRecord);
     }
 }

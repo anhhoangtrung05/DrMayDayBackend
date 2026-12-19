@@ -4,6 +4,7 @@ import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.exception.GlobalExceptionHandler;
 import com.example.drmayday.common.security.UserPrincipal;
+import com.example.drmayday.features.doctorpatient.dto.DoctorPatientCurrentRecordResponse;
 import com.example.drmayday.features.doctorpatient.dto.DoctorPatientDetailResponse;
 import com.example.drmayday.features.doctorpatient.dto.DoctorPatientPageResponse;
 import com.example.drmayday.features.doctorpatient.dto.DoctorPatientSummaryResponse;
@@ -165,15 +166,27 @@ class DoctorPatientControllerTest {
     class GetPatientDetailTests {
 
         @Test
-        @DisplayName("[Happy Path] Bác sĩ xem chi tiết bệnh nhân không lộ thông tin tài khoản hay danh sách hồ sơ")
-        void getPatientDetail_doctor_returnsDetailDtoWithoutAccountOrHisCode() throws Exception {
+        @DisplayName("[Happy Path] Bác sĩ xem chi tiết bệnh nhân kèm ngày sinh, mã HIS, avatar và hồ sơ hiện tại")
+        void getPatientDetail_doctor_returnsDetailDtoWithCurrentRecordAndNoAccountData() throws Exception {
+            DoctorPatientCurrentRecordResponse currentRecord = new DoctorPatientCurrentRecordResponse(
+                    55L, "MAN", "active",
+                    OffsetDateTime.parse("2026-10-01T08:30:00Z"),
+                    LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15),
+                    "Mày đay mạn tính", "CSU", "CSU Type I",
+                    new DoctorPatientCurrentRecordResponse.LatestExamSummary(
+                            101L, 2, LocalDate.of(2026, 10, 8), "Tiến triển tốt", 24),
+                    new DoctorPatientCurrentRecordResponse.LatestUas7Summary(
+                            101L, OffsetDateTime.parse("2026-10-08T09:00:00Z"), 28, 14, 20, 14),
+                    new DoctorPatientCurrentRecordResponse.LatestUctSummary(
+                            101L, OffsetDateTime.parse("2026-10-08T09:05:00Z"), 13, 14, 5));
+
             DoctorPatientDetailResponse detail = new DoctorPatientDetailResponse(
-                    9L, "Nguyễn Thị Mai", 1992, "Nu", "0912345678",
+                    9L, "Nguyễn Thị Mai", LocalDate.of(1992, 5, 14), 1992, "Nu", "0912345678",
+                    "HIS-999", "https://cdn.example/avatar.png",
                     "Hà Nội", "Phường Bách Khoa", "Số 10",
                     "Can bo cong chuc", "Kinh", "BHYT-123", LocalDate.of(2030, 12, 31),
                     "Nguyễn Văn B, Hà Nội", "0988888888",
-                    OffsetDateTime.parse("2026-10-01T08:30:00Z"),
-                    LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15));
+                    currentRecord);
             when(doctorPatientService.getPatientDetail(9L)).thenReturn(detail);
 
             mockMvc.perform(get("/api/v1/doctor/patients/9").with(user(doctor())))
@@ -181,11 +194,19 @@ class DoctorPatientControllerTest {
                     .andExpect(jsonPath("$.code").value("1000"))
                     .andExpect(jsonPath("$.data.patient_id").value(9))
                     .andExpect(jsonPath("$.data.full_name").value("Nguyễn Thị Mai"))
+                    .andExpect(jsonPath("$.data.date_of_birth").value("1992-05-14"))
+                    .andExpect(jsonPath("$.data.his_code").value("HIS-999"))
+                    .andExpect(jsonPath("$.data.avatar_url").value("https://cdn.example/avatar.png"))
                     .andExpect(jsonPath("$.data.health_insurance_number").value("BHYT-123"))
+                    .andExpect(jsonPath("$.data.current_record.record_id").value(55))
+                    .andExpect(jsonPath("$.data.current_record.record_type").value("MAN"))
+                    .andExpect(jsonPath("$.data.current_record.primary_diagnosis").value("CSU"))
+                    .andExpect(jsonPath("$.data.current_record.latest_exam.exam_id").value(101))
+                    .andExpect(jsonPath("$.data.current_record.latest_uas7.latest_score").value(14))
+                    .andExpect(jsonPath("$.data.current_record.latest_uct.uct_score").value(13))
                     .andExpect(jsonPath("$.data.username").doesNotExist())
                     .andExpect(jsonPath("$.data.is_active").doesNotExist())
                     .andExpect(jsonPath("$.data.role").doesNotExist())
-                    .andExpect(jsonPath("$.data.his_code").doesNotExist())
                     .andExpect(jsonPath("$.data.medical_records").doesNotExist());
         }
 
