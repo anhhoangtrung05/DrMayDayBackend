@@ -67,7 +67,7 @@ class MedicalRecordHistoryServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    private static MedicalVisit visit(Long id, Long doctorId, Long clinicId) {
+    private static MedicalVisit visit(Long id, Long doctorId, Long clinicId, String status) {
         return MedicalVisit.builder()
                 .medicalVisitId(id)
                 .medicalRecordId(100L)
@@ -76,6 +76,7 @@ class MedicalRecordHistoryServiceTest {
                 .clinicRoomId(clinicId)
                 .visitDate(LocalDate.of(2026, 12, 1))
                 .visitNumber(id.intValue())
+                .status(status)
                 .build();
     }
 
@@ -88,7 +89,7 @@ class MedicalRecordHistoryServiceTest {
         void getPatientRecordHistory_withDoctorsAndClinics_includesNames() {
             when(patientRepo.existsById(PATIENT_ID)).thenReturn(true);
             when(visitRepo.findByPatientIdOrderByVisitDateDesc(PATIENT_ID)).thenReturn(List.of(
-                    visit(2L, 7L, 3L), visit(1L, 7L, null)));
+                    visit(2L, 7L, 3L, "completed"), visit(1L, 7L, null, "draft")));
             when(personRepo.findFullNamesByIds(any())).thenReturn(Map.of(7L, "BS. Nguyễn Văn A"));
             when(clinicRoomRepo.findAllById(any())).thenReturn(List.of(
                     ClinicRoom.builder().clinicRoomId(3L).branchId(1L).name("Phòng khám Da liễu 1").build()));
@@ -97,15 +98,43 @@ class MedicalRecordHistoryServiceTest {
 
             assertThat(result).hasSize(2);
             ExamHistoryResponse first = result.get(0);
+            assertThat(first.getStatus()).isEqualTo("completed");
             assertThat(first.getMaBacSi()).isEqualTo(7L);
             assertThat(first.getDoctor().getDoctorId()).isEqualTo(7L);
             assertThat(first.getDoctor().getDoctorName()).isEqualTo("BS. Nguyễn Văn A");
             assertThat(first.getClinic().getClinicId()).isEqualTo(3L);
             assertThat(first.getClinic().getClinicName()).isEqualTo("Phòng khám Da liễu 1");
+            assertThat(result.get(1).getStatus()).isEqualTo("draft");
             assertThat(result.get(1).getDoctor().getDoctorName()).isEqualTo("BS. Nguyễn Văn A");
             assertThat(result.get(1).getClinic()).isNull();
             verify(personRepo, times(1)).findFullNamesByIds(any());
             verify(clinicRoomRepo, times(1)).findAllById(any());
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Lọc lịch sử theo status chỉ trả đúng phiên khám tương ứng")
+        void getPatientRecordHistory_withStatusFilter_filtersCorrectly() {
+            when(patientRepo.existsById(PATIENT_ID)).thenReturn(true);
+            when(visitRepo.findByPatientIdOrderByVisitDateDesc(PATIENT_ID)).thenReturn(List.of(
+                    visit(2L, 7L, null, "completed"), visit(1L, 7L, null, "draft")));
+            when(personRepo.findFullNamesByIds(any())).thenReturn(Map.of(7L, "BS. Nguyễn Văn A"));
+
+            List<ExamHistoryResponse> result = service.getPatientRecordHistory(String.valueOf(PATIENT_ID), "draft");
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getExamId()).isEqualTo(1L);
+            assertThat(result.get(0).getStatus()).isEqualTo("draft");
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Lọc status không hợp lệ báo INVALID_PARAMETER_VALUE")
+        void getPatientRecordHistory_invalidStatus_throwsInvalidParameter() {
+            when(patientRepo.existsById(PATIENT_ID)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.getPatientRecordHistory(String.valueOf(PATIENT_ID), "invalid"))
+                    .isInstanceOfSatisfying(AppException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PARAMETER_VALUE));
+            verifyNoInteractions(visitRepo);
         }
 
         @Test

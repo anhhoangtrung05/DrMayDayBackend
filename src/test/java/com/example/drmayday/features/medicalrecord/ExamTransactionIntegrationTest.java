@@ -150,7 +150,59 @@ class ExamTransactionIntegrationTest {
             assertEquals(1, count("phienkhamman", examId));
             mockMvc.perform(get(EXAMS + "/" + examId).header("Authorization", "Bearer " + doctorToken))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("draft"))
                     .andExpect(jsonPath("$.data.clinical_findings").isNotEmpty());
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Tạo phiên khám mặc định draft, cập nhật sang completed và lọc đúng qua API")
+        void createAndCompleteExam_persistsStatusAndFiltersCorrectly() throws Exception {
+            long recordId = givenRecord("MAN");
+
+            createExam(recordId)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.status").value("draft"));
+            long examId = examIdOf(recordId);
+
+            mockMvc.perform(put(EXAMS + "/" + examId)
+                            .header("Authorization", "Bearer " + doctorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"completed\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("completed"));
+
+            mockMvc.perform(get(EXAMS + "/" + examId)
+                            .header("Authorization", "Bearer " + doctorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("completed"));
+
+            mockMvc.perform(get(EXAMS)
+                            .param("record_id", String.valueOf(recordId))
+                            .param("status", "completed")
+                            .header("Authorization", "Bearer " + doctorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].exam_id").value(examId))
+                    .andExpect(jsonPath("$.data[0].status").value("completed"));
+
+            mockMvc.perform(get(EXAMS)
+                            .param("record_id", String.valueOf(recordId))
+                            .param("status", "draft")
+                            .header("Authorization", "Bearer " + doctorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data").isEmpty());
+
+            mockMvc.perform(get("/api/v1/patients/" + patientId + "/medical-records/history")
+                            .header("Authorization", "Bearer " + doctorToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].exam_id").value(examId))
+                    .andExpect(jsonPath("$.data[0].status").value("completed"));
+
+            mockMvc.perform(put(EXAMS + "/" + examId)
+                            .header("Authorization", "Bearer " + doctorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"invalid\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("1001"));
         }
     }
 

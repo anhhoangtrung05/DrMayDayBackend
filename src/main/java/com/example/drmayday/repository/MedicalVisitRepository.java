@@ -21,6 +21,11 @@ public interface MedicalVisitRepository extends JpaRepository<MedicalVisit, Long
 
     Page<MedicalVisit> findByMedicalRecordIdOrderByVisitNumberAsc(Long medicalRecordId, Pageable pageable);
 
+    List<MedicalVisit> findByMedicalRecordIdAndStatusOrderByVisitNumberAsc(Long medicalRecordId, String status);
+
+    Page<MedicalVisit> findByMedicalRecordIdAndStatusOrderByVisitNumberAsc(
+            Long medicalRecordId, String status, Pageable pageable);
+
     Optional<MedicalVisit> findFirstByMedicalRecordIdOrderByVisitDateDescVisitNumberDescMedicalVisitIdDesc(
             Long medicalRecordId);
 

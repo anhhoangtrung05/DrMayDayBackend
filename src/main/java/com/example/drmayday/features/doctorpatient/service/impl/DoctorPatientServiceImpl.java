@@ -216,6 +216,7 @@ public class DoctorPatientServiceImpl implements DoctorPatientService {
                 latestVisit.getMedicalVisitId(),
                 latestVisit.getVisitNumber(),
                 latestVisit.getVisitDate(),
+                latestVisit.getStatus(),
                 followUpDiagnosis,
                 aas7Score);
     }

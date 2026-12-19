@@ -23,6 +23,7 @@ public record DoctorPatientCurrentRecordResponse(
             @JsonProperty("exam_id") Long examId,
             @JsonProperty("visit_number") Integer visitNumber,
             @JsonProperty("exam_date") LocalDate examDate,
+            @JsonProperty("status") String status,
             @JsonProperty("follow_up_diagnosis") String followUpDiagnosis,
             @JsonProperty("aas7_score") Integer aas7Score) {
     }

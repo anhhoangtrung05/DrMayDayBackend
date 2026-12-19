@@ -258,6 +258,7 @@ class DoctorPatientServiceImplTest {
             assertThat(detail.currentRecord().primaryDiagnosis()).isEqualTo("CSU");
             assertThat(detail.currentRecord().csuSubtype()).isEqualTo("CSU Type I");
             assertThat(detail.currentRecord().latestExam().examId()).isEqualTo(101L);
+            assertThat(detail.currentRecord().latestExam().status()).isEqualTo("draft");
             assertThat(detail.currentRecord().latestExam().followUpDiagnosis()).isEqualTo("Đáp ứng tốt");
             assertThat(detail.currentRecord().latestExam().aas7Score()).isEqualTo(24);
             assertThat(detail.currentRecord().latestUas7().latestScore()).isEqualTo(14);

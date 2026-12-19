@@ -234,6 +234,7 @@ class ActivityAssessmentAndPromsIntegrationTest {
                     .andExpect(jsonPath("$.data.current_record.primary_diagnosis").value("CSU"))
                     .andExpect(jsonPath("$.data.current_record.csu_subtype").value("CSU Type I"))
                     .andExpect(jsonPath("$.data.current_record.latest_exam.exam_id").value(chronicExamId))
+                    .andExpect(jsonPath("$.data.current_record.latest_exam.status").value("draft"))
                     .andExpect(jsonPath("$.data.current_record.latest_exam.follow_up_diagnosis").value("Đáp ứng tốt"))
                     .andExpect(jsonPath("$.data.current_record.latest_exam.aas7_score").value(18))
                     .andExpect(jsonPath("$.data.current_record.latest_uas7.latest_score").value(9))
