@@ -41,7 +41,7 @@ public class FormRecordController {
     public ResponseEntity<BaseResponse<FormRecordResponse>> createFormRecord(
             @Valid @RequestBody CreateFormRecordRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(BaseResponse.created(formRecordService.createFormRecord(request)));
+                .body(BaseResponse.created("Tạo hồ sơ bệnh án theo mẫu phiếu thành công", formRecordService.createFormRecord(request)));
     }
 
     /**
@@ -52,12 +52,12 @@ public class FormRecordController {
     public ResponseEntity<BaseResponse<AnswerCountResponse>> upsertAnswers(
             @PathVariable("id") String id,
             @Valid @RequestBody UpsertAnswersRequest request) {
-        return ResponseEntity.ok(BaseResponse.success(formRecordService.upsertAnswers(id, request)));
+        return ResponseEntity.ok(BaseResponse.success("Lưu câu trả lời thành công", formRecordService.upsertAnswers(id, request)));
     }
 
     /** MEDICAL_RECORDS_GET_ANSWERS (medrec08) - Reads every answer of a record. */
     @GetMapping("/{id}/answers")
     public ResponseEntity<BaseResponse<List<AnswerResponse>>> getAnswers(@PathVariable("id") String id) {
-        return ResponseEntity.ok(BaseResponse.success(formRecordService.getAnswers(id)));
+        return ResponseEntity.ok(BaseResponse.success("Lấy câu trả lời của hồ sơ thành công", formRecordService.getAnswers(id)));
     }
 }

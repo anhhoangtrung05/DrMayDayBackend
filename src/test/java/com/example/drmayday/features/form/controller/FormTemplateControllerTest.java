@@ -244,7 +244,7 @@ class FormTemplateControllerTest {
                             .content("{\"title\":\"Mới\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
-                    .andExpect(jsonPath("$.message").value("Cập nhật section thành công"))
+                    .andExpect(jsonPath("$.message").value("Cập nhật phần của mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data.section_id").value(5))
                     .andExpect(jsonPath("$.data.filled_by").value("doctor"));
         }
@@ -299,7 +299,7 @@ class FormTemplateControllerTest {
         void ok() throws Exception {
             mockMvc.perform(delete(BASE + "/sections/5"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.message").value("Xóa section thành công"))
+                    .andExpect(jsonPath("$.message").value("Xóa phần của mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data").isEmpty());
             verify(service).deleteSection(5L);
         }

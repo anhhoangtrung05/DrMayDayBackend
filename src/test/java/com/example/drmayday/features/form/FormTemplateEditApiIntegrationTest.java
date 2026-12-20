@@ -170,7 +170,7 @@ class FormTemplateEditApiIntegrationTest {
             send(put(BASE + "/sections/" + id), adminToken, "{\"title\":\"  Phần mới  \",\"order\":7}")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
-                    .andExpect(jsonPath("$.message").value("Cập nhật section thành công"))
+                    .andExpect(jsonPath("$.message").value("Cập nhật phần của mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data.section_id").value(id))
                     .andExpect(jsonPath("$.data.template_id").value(tid))
                     .andExpect(jsonPath("$.data.title").value("Phần mới"))
@@ -380,7 +380,7 @@ class FormTemplateEditApiIntegrationTest {
             send(delete(BASE + "/sections/" + sec), adminToken, null)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
-                    .andExpect(jsonPath("$.message").value("Xóa section thành công"))
+                    .andExpect(jsonPath("$.message").value("Xóa phần của mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data").isEmpty());
             assertEquals(0, count("phanmauphieu", "ma_phan = ?", sec));
             assertEquals(0, count("cauhoimauphieu", "ma_cau_hoi IN (?, ?)", parent, child));
