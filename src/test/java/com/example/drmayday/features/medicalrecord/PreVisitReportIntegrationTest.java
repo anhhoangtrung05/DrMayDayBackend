@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * V6 (baocaotruoctaikham + /exams/{exam_id}/pre-visit-report)
+ * V6 (baocaotruoctaikham + /exams/{exam_id}/pre-visit-report) and V7 (seeded CAP_TU_KHAI template)
  * against PostgreSQL.
  */
 @SpringBootTest
@@ -254,6 +254,54 @@ class PreVisitReportIntegrationTest {
 
             assertEquals(1, jdbc.update(insert,
                     examId, "tu_dung_thuoc", "[\"khac\"]", "Hết thuốc", true, "Khô miệng", "do_mot_phan", account));
+        }
+    }
+
+    @Nested
+    @DisplayName("CAP_TU_KHAI_TEMPLATE_SEED")
+    class TemplateSeedTests {
+
+        @Test
+        @DisplayName("[Happy Path] Mẫu CAP_TU_KHAI có 10 phần A.0-A.9, 26 câu hỏi, câu phụ A.7 gắn với câu cha")
+        void seededTemplateStructure() throws Exception {
+            assertEquals(10, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM phanmauphieu WHERE ma_mau_phieu = 'CAP_TU_KHAI' AND nguoi_dien = 'patient'",
+                    Integer.class));
+            assertEquals(26, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM cauhoimauphieu q JOIN phanmauphieu p ON p.ma_phan = q.ma_phan "
+                            + "WHERE p.ma_mau_phieu = 'CAP_TU_KHAI'", Integer.class));
+            assertEquals("co", jdbc.queryForObject(
+                    "SELECT dieu_kien_hien_thi ->> 'value' FROM cauhoimauphieu "
+                            + "WHERE ma_cau_hoi = 'CAP_A7_CHI_TIET' AND ma_cau_hoi_cha = 'CAP_A7_DA_DIEU_TRI'",
+                    String.class));
+
+            mockMvc.perform(get("/api/v1/templates/CAP_TU_KHAI").header("Authorization", patientBearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("1000"));
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Bệnh nhân tạo hồ sơ theo mẫu CAP_TU_KHAI và trả lời câu chọn nhiều có nhập thêm")
+        void patientCreatesRecordFromSeededTemplate() throws Exception {
+            jdbc.update("UPDATE hosobenhan SET trang_thai = 'completed' WHERE ma_ho_so = ?", recordId);
+            long nonOption = jdbc.queryForObject("SELECT ma_lua_chon FROM luachoncauhoi "
+                    + "WHERE ma_cau_hoi = 'CAP_A9_TIEN_SU_GIA_DINH' AND gia_tri_lua_chon = 'co'", Long.class);
+
+            mockMvc.perform(post("/api/v1/medical_records").header("Authorization", patientBearer)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "loai_benh_an": "CAP",
+                                      "template_id": "CAP_TU_KHAI",
+                                      "answers": [
+                                        {"question_id": "CAP_A1_THOI_GIAN", "answer_text": "2 ngày trước"},
+                                        {"question_id": "CAP_A5_TRIEU_CHUNG", "answer_value": ["non"], "answer_text": "3 lần"},
+                                        {"question_id": "CAP_A9_TIEN_SU_GIA_DINH", "question_option_id": %d, "answer_text": "Mẹ - mày đay mạn"}
+                                      ]
+                                    }
+                                    """.formatted(nonOption)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.code").value("1000"));
         }
     }
 }
