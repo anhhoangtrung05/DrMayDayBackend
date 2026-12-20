@@ -34,6 +34,8 @@ public interface MedicalVisitRepository extends JpaRepository<MedicalVisit, Long
 
     boolean existsByMedicalRecordIdAndVisitNumber(Long medicalRecordId, Integer visitNumber);
 
+    boolean existsByMedicalRecordIdAndVisitNumberGreaterThan(Long medicalRecordId, Integer visitNumber);
+
     @Query("SELECT v FROM MedicalVisit v JOIN v.medicalRecord r " +
            "WHERE r.patientId = :patientId ORDER BY v.visitDate DESC")
     List<MedicalVisit> findByPatientIdOrderByVisitDateDesc(@Param("patientId") Long patientId);
