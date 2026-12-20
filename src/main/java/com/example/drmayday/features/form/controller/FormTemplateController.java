@@ -44,7 +44,7 @@ public class FormTemplateController {
     public ResponseEntity<BaseResponse<TemplateResponse>> createTemplate(
             @Valid @RequestBody CreateTemplateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(BaseResponse.created(formTemplateService.createTemplate(request)));
+                .body(BaseResponse.created("Tạo mẫu phiếu thành công", formTemplateService.createTemplate(request)));
     }
 
     /** TEMPLATES_CREATE_SECTION (sec01) - Adds a section to a template. */
@@ -54,7 +54,7 @@ public class FormTemplateController {
             @PathVariable("template_id") String templateId,
             @Valid @RequestBody CreateSectionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(BaseResponse.created(formTemplateService.createSection(templateId, request)));
+                .body(BaseResponse.created("Thêm phần vào mẫu phiếu thành công", formTemplateService.createSection(templateId, request)));
     }
 
     /** TEMPLATES_CREATE_QUESTION (ques01) - Adds a question with its options to a section. */
@@ -64,13 +64,13 @@ public class FormTemplateController {
             @PathVariable("section_id") Long sectionId,
             @Valid @RequestBody CreateQuestionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(BaseResponse.created(formTemplateService.createQuestion(sectionId, request)));
+                .body(BaseResponse.created("Thêm câu hỏi vào mẫu phiếu thành công", formTemplateService.createQuestion(sectionId, request)));
     }
 
     /** TEMPLATES_GET_TEMPLATE_DETAIL (tmpl03) - Reads the whole template tree. */
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponse<TemplateTreeResponse>> getTemplateTree(@PathVariable("id") String id) {
-        return ResponseEntity.ok(BaseResponse.success(formTemplateService.getTemplateTree(id)));
+        return ResponseEntity.ok(BaseResponse.success("Lấy chi tiết mẫu phiếu thành công", formTemplateService.getTemplateTree(id)));
     }
 
     /** TEMPLATES_GET_LIST_TEMPLATES (tmpl02) - Lists templates with paging and an optional is_active filter. */
@@ -79,7 +79,7 @@ public class FormTemplateController {
             @RequestParam(name = "is_active", required = false) Boolean active,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit) {
-        return ResponseEntity.ok(BaseResponse.success(formTemplateService.listTemplates(active, page, limit)));
+        return ResponseEntity.ok(BaseResponse.success("Lấy danh sách mẫu phiếu thành công", formTemplateService.listTemplates(active, page, limit)));
     }
 
     /** TEMPLATES_UPDATE_TEMPLATE (tmpl04) - Edits the general information of a template. */
@@ -88,7 +88,7 @@ public class FormTemplateController {
     public ResponseEntity<BaseResponse<TemplateResponse>> updateTemplate(
             @PathVariable("id") String id,
             @Valid @RequestBody UpdateTemplateRequest request) {
-        return ResponseEntity.ok(BaseResponse.success("Cập nhật mẫu thành công",
+        return ResponseEntity.ok(BaseResponse.success("Cập nhật mẫu phiếu thành công",
                 formTemplateService.updateTemplate(id, request)));
     }
 
@@ -97,7 +97,7 @@ public class FormTemplateController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BaseResponse<Object>> deleteTemplate(@PathVariable("id") String id) {
         formTemplateService.deleteTemplate(id);
-        return ResponseEntity.ok(BaseResponse.success("Xóa mẫu thành công", java.util.Map.of()));
+        return ResponseEntity.ok(BaseResponse.success("Xóa mẫu phiếu thành công", java.util.Map.of()));
     }
 
     /** TEMPLATES_UPDATE_SECTION (sec02) - Edits a section; fields left out are kept. */
@@ -106,7 +106,7 @@ public class FormTemplateController {
     public ResponseEntity<BaseResponse<SectionResponse>> updateSection(
             @PathVariable("section_id") Long sectionId,
             @Valid @RequestBody UpdateSectionRequest request) {
-        return ResponseEntity.ok(BaseResponse.success("Cập nhật section thành công",
+        return ResponseEntity.ok(BaseResponse.success("Cập nhật phần của mẫu phiếu thành công",
                 formTemplateService.updateSection(sectionId, request)));
     }
 
@@ -125,7 +125,7 @@ public class FormTemplateController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BaseResponse<Object>> deleteSection(@PathVariable("section_id") Long sectionId) {
         formTemplateService.deleteSection(sectionId);
-        return ResponseEntity.ok(BaseResponse.success("Xóa section thành công", java.util.Map.of()));
+        return ResponseEntity.ok(BaseResponse.success("Xóa phần của mẫu phiếu thành công", java.util.Map.of()));
     }
 
     /** TEMPLATES_DELETE_QUESTION (ques03) - Deletes an unanswered question that has no children. */

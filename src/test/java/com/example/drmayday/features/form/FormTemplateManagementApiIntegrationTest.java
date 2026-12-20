@@ -179,7 +179,7 @@ class FormTemplateManagementApiIntegrationTest {
                     "{\"name\":\"  Tên mới \",\"description\":\"Mô tả mới\",\"version\":\"2.0\",\"is_active\":false}")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
-                    .andExpect(jsonPath("$.message").value("Cập nhật mẫu thành công"))
+                    .andExpect(jsonPath("$.message").value("Cập nhật mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data.code_template").value(tid))
                     .andExpect(jsonPath("$.data.name").value("Tên mới"))
                     .andExpect(jsonPath("$.data.version").value("2.0"))
@@ -266,7 +266,7 @@ class FormTemplateManagementApiIntegrationTest {
             send(delete(BASE + "/" + tid), adminToken, null)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value("1000"))
-                    .andExpect(jsonPath("$.message").value("Xóa mẫu thành công"))
+                    .andExpect(jsonPath("$.message").value("Xóa mẫu phiếu thành công"))
                     .andExpect(jsonPath("$.data").isMap());
             assertEquals(0, count("mauphieukham", "ma_mau_phieu = ?", tid));
             assertEquals(0, count("phanmauphieu", "ma_mau_phieu = ?", tid));
