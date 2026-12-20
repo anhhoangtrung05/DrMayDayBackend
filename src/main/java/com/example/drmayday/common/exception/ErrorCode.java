@@ -99,6 +99,10 @@ public enum ErrorCode {
     UAS7_OVERLAPPING_CYCLE(StandardResponseCode.CONFLICT, "Đã tồn tại chu kỳ theo dõi UAS7 đang hoạt động bị trùng thời gian", HttpStatus.CONFLICT),
     UAS7_RECORD_ALREADY_EXISTS_TODAY(StandardResponseCode.CONFLICT, "Đã tồn tại bản ghi điểm UAS7 trong ngày hôm nay", HttpStatus.CONFLICT),
 
+    // AAS7 diary errors
+    AAS7_SCORE_OUT_OF_RANGE(StandardResponseCode.INVALID_REQUEST, "Điểm AAS thành phần nằm ngoài khoảng cho phép (0-3)", HttpStatus.BAD_REQUEST),
+    AAS7_RECORD_ALREADY_EXISTS_TODAY(StandardResponseCode.CONFLICT, "Đã tồn tại nhật ký AAS trong ngày", HttpStatus.CONFLICT),
+
     // Lesion tracking and detail errors
     LESION_EPISODE_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy đợt tổn thương da", HttpStatus.NOT_FOUND),
     LESION_LOCATION_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy vị trí tổn thương", HttpStatus.NOT_FOUND),
