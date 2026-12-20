@@ -16,9 +16,12 @@ import org.springframework.data.domain.PageRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ExamServiceImpl implements ExamService {
+    private static final Set<String> VALID_EXAM_STATUSES = Set.of("draft", "completed");
+
     private final MedicalVisitRepository visitRepository;
     private final MedicalRecordRepository recordRepository;
     private final EmployeeRepository employeeRepository;
@@ -61,6 +64,7 @@ public class ExamServiceImpl implements ExamService {
                 : visitRepository.findMaxVisitNumberByMedicalRecordId(record.getMedicalRecordId()) + 1;
         validateExamFields(examDate, request.getFollowUpDate(), request.getHasFever(),
                 request.getFeverTemperatureC());
+        validateExamStatus(request.getStatus());
         if (visitNumber < 1) {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "visit_number must be at least 1");
         }
@@ -73,6 +77,7 @@ public class ExamServiceImpl implements ExamService {
                 .physicianId(doctorId)
                 .clinicRoomId(request.getClinicId())
                 .medicalRecordType(record.getMedicalRecordType())
+                .status(request.getStatus() != null ? request.getStatus() : "draft")
                 .visitDate(examDate)
                 .visitNumber(visitNumber)
                 .visitType(request.getExamSessionType())
@@ -94,10 +99,21 @@ public class ExamServiceImpl implements ExamService {
     @Override
     @Transactional(readOnly = true)
     public List<ExamSummaryResponse> getListExams(Long recordId) {
+        return getListExams(recordId, null);
+    }
+
+    /** MEDICAL_RECORDS_GET_LIST_EXAMS - Returns exam summaries for a medical record filtered by status. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExamSummaryResponse> getListExams(Long recordId, String status) {
         MedicalRecord record = recordRepository.findById(recordId)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         checkPatientAccess(record);
-        return visitRepository.findByMedicalRecordIdOrderByVisitNumberAsc(recordId).stream()
+        String normalizedStatus = normalizeAndValidateStatus(status);
+        List<MedicalVisit> visits = normalizedStatus == null
+                ? visitRepository.findByMedicalRecordIdOrderByVisitNumberAsc(recordId)
+                : visitRepository.findByMedicalRecordIdAndStatusOrderByVisitNumberAsc(recordId, normalizedStatus);
+        return visits.stream()
                 .map(this::mapSummary)
                 .toList();
     }
@@ -106,14 +122,25 @@ public class ExamServiceImpl implements ExamService {
     @Override
     @Transactional(readOnly = true)
     public Page<ExamSummaryResponse> getListExams(Long recordId, int page, int pageSize) {
+        return getListExams(recordId, null, page, pageSize);
+    }
+
+    /** MEDICAL_RECORDS_GET_LIST_EXAMS - Returns a page of exam summaries for a medical record filtered by status. */
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ExamSummaryResponse> getListExams(Long recordId, String status, int page, int pageSize) {
         MedicalRecord record = recordRepository.findById(recordId)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         checkPatientAccess(record);
+        String normalizedStatus = normalizeAndValidateStatus(status);
         if (page < 1 || pageSize < 1 || pageSize > 100) {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "page must be at least 1 and page_size must be between 1 and 100");
         }
-        return visitRepository.findByMedicalRecordIdOrderByVisitNumberAsc(recordId, PageRequest.of(page - 1, pageSize))
-                .map(this::mapSummary);
+        PageRequest pageable = PageRequest.of(page - 1, pageSize);
+        Page<MedicalVisit> visits = normalizedStatus == null
+                ? visitRepository.findByMedicalRecordIdOrderByVisitNumberAsc(recordId, pageable)
+                : visitRepository.findByMedicalRecordIdAndStatusOrderByVisitNumberAsc(recordId, normalizedStatus, pageable);
+        return visits.map(this::mapSummary);
     }
 
     /** MEDICAL_RECORDS_GET_EXAM_DETAILS - Returns general exam information together with the CAP or MAN subtype data for the requested exam. */
@@ -132,6 +159,7 @@ public class ExamServiceImpl implements ExamService {
                 .examId(summary.getExamId())
                 .recordId(summary.getRecordId())
                 .recordType(summary.getRecordType())
+                .status(summary.getStatus())
                 .doctor(summary.getDoctor())
                 .clinic(summary.getClinic())
                 .visitNumber(summary.getVisitNumber())
@@ -160,6 +188,7 @@ public class ExamServiceImpl implements ExamService {
         BigDecimal feverTemperature = request.getFeverTemperatureC() != null
                 ? request.getFeverTemperatureC() : visit.getFeverTemperatureCelsius();
         validateExamFields(examDate, followUpDate, fever, feverTemperature);
+        validateExamStatus(request.getStatus());
 
         if (request.getClinicId() != null) visit.setClinicRoomId(request.getClinicId());
         if (request.getExamDate() != null) visit.setVisitDate(examDate);
@@ -171,6 +200,7 @@ public class ExamServiceImpl implements ExamService {
         if (request.getVisitSummary() != null) visit.setVisitSummary(request.getVisitSummary());
         if (request.getNextVisitPlan() != null) visit.setNextVisitManagement(request.getNextVisitPlan());
         if (request.getInstructions() != null) visit.setInstructions(request.getInstructions());
+        if (request.getStatus() != null) visit.setStatus(request.getStatus());
         return ExamResponse.from(visitRepository.saveAndFlush(visit));
     }
 
@@ -189,6 +219,7 @@ public class ExamServiceImpl implements ExamService {
                 .examId(response.getExamId())
                 .recordId(response.getRecordId())
                 .recordType(response.getRecordType())
+                .status(response.getStatus())
                 .doctor(response.getDoctor())
                 .clinic(response.getClinic())
                 .visitNumber(response.getVisitNumber())
@@ -219,6 +250,22 @@ public class ExamServiceImpl implements ExamService {
     private void validateClinic(Long clinicId) {
         if (clinicId != null && !clinicRoomRepository.existsById(clinicId)) {
             throw new AppException(ErrorCode.CLINIC_NOT_FOUND);
+        }
+    }
+
+    private String normalizeAndValidateStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        String trimmed = status.trim();
+        validateExamStatus(trimmed);
+        return trimmed;
+    }
+
+    private void validateExamStatus(String status) {
+        if (status != null && !VALID_EXAM_STATUSES.contains(status)) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE,
+                    "Trạng thái phiên khám không hợp lệ, chỉ chấp nhận: draft, completed");
         }
     }
 

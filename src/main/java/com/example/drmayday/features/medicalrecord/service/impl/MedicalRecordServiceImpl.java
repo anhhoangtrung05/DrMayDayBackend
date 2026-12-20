@@ -262,6 +262,13 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<ExamHistoryResponse> getPatientRecordHistory(String patientIdStr) {
+        return getPatientRecordHistory(patientIdStr, null);
+    }
+
+    /** MEDICAL_RECORDS_GET_PATIENT_RECORD_HISTORY - Returns the exam history filtered by exam status (draft/completed). */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExamHistoryResponse> getPatientRecordHistory(String patientIdStr, String status) {
         Long patientId = parseLong(patientIdStr, ErrorCode.USER_ACCOUNT_NOT_FOUND);
         if (!patientRepo.existsById(patientId)) {
             throw new AppException(ErrorCode.USER_ACCOUNT_NOT_FOUND);
@@ -269,7 +276,23 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
 
         checkPatientAccess(patientId);
 
+        String normalizedStatus = null;
+        if (status != null && !status.isBlank()) {
+            normalizedStatus = status.trim();
+            if (!"draft".equals(normalizedStatus) && !"completed".equals(normalizedStatus)) {
+                throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE,
+                        "Trạng thái phiên khám không hợp lệ, chỉ chấp nhận: draft, completed");
+            }
+        }
+
         List<MedicalVisit> visits = visitRepo.findByPatientIdOrderByVisitDateDesc(patientId);
+        if (normalizedStatus != null) {
+            String filterStatus = normalizedStatus;
+            visits = visits.stream()
+                    .filter(Objects::nonNull)
+                    .filter(v -> filterStatus.equals(v.getStatus()))
+                    .toList();
+        }
         // Resolve doctor and clinic names with one query each, so clients need no admin-only lookups.
         Map<Long, String> doctorNames = personRepo.findFullNamesByIds(
                 visits.stream().filter(Objects::nonNull).map(v -> v.getPhysicianId()).toList());
@@ -279,8 +302,9 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                 : clinicRoomRepo.findAllById(clinicIds).stream()
                     .collect(Collectors.toMap(room -> room.getClinicRoomId(), room -> room.getName()));
         return visits.stream().filter(Objects::nonNull)
-                .map(v -> ExamHistoryResponse.from(v, doctorNames.get(v.getPhysicianId()),
-                        clinicNames.get(v.getClinicRoomId())))
+                .map(v -> ExamHistoryResponse.from(v,
+                        v.getPhysicianId() != null ? doctorNames.get(v.getPhysicianId()) : null,
+                        v.getClinicRoomId() != null ? clinicNames.get(v.getClinicRoomId()) : null))
                 .toList();
     }
 

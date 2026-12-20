@@ -174,7 +174,7 @@ class DoctorPatientControllerTest {
                     LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15),
                     "Mày đay mạn tính", "CSU", "CSU Type I",
                     new DoctorPatientCurrentRecordResponse.LatestExamSummary(
-                            101L, 2, LocalDate.of(2026, 10, 8), "Tiến triển tốt", 24),
+                            101L, 2, LocalDate.of(2026, 10, 8), "completed", "Tiến triển tốt", 24),
                     new DoctorPatientCurrentRecordResponse.LatestUas7Summary(
                             101L, OffsetDateTime.parse("2026-10-08T09:00:00Z"), 28, 14, 20, 14),
                     new DoctorPatientCurrentRecordResponse.LatestUctSummary(
@@ -202,6 +202,7 @@ class DoctorPatientControllerTest {
                     .andExpect(jsonPath("$.data.current_record.record_type").value("MAN"))
                     .andExpect(jsonPath("$.data.current_record.primary_diagnosis").value("CSU"))
                     .andExpect(jsonPath("$.data.current_record.latest_exam.exam_id").value(101))
+                    .andExpect(jsonPath("$.data.current_record.latest_exam.status").value("completed"))
                     .andExpect(jsonPath("$.data.current_record.latest_uas7.latest_score").value(14))
                     .andExpect(jsonPath("$.data.current_record.latest_uct.uct_score").value(13))
                     .andExpect(jsonPath("$.data.username").doesNotExist())
