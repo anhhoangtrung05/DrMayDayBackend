@@ -247,15 +247,17 @@ public class LabResultServiceImpl implements LabResultService {
         }
     }
 
-    /** Patients may only read lab results of their own medical records. */
+    /**
+     * Patients may only read lab results of their own medical records. The record's owner is a
+     * person id (benhnhan.ma_benh_nhan), so it is compared with the caller's person id, not the account id.
+     */
     private void checkPatientAccessToRecord(Long recordId) {
-        if (!SecurityUtils.hasRole("BENH_NHAN") || recordId == null) {
+        if (!SecurityUtils.hasRole("PATIENT") && !SecurityUtils.hasRole("BENH_NHAN")) {
             return;
         }
-        Long currentUserId = SecurityUtils.getCurrentUserId();
-        MedicalRecord record = medicalRecordRepository.findById(recordId).orElse(null);
-        Long ownerId = record == null ? null : record.getPatientId();
-        if (ownerId != null && !Objects.equals(ownerId, currentUserId)) {
+        Long ownerId = recordId == null ? null
+                : medicalRecordRepository.findById(recordId).map(MedicalRecord::getPatientId).orElse(null);
+        if (ownerId == null || !Objects.equals(ownerId, SecurityUtils.getCurrentPersonId())) {
             throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA);
         }
     }

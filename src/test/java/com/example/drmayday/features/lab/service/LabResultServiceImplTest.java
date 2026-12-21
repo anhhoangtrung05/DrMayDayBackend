@@ -101,8 +101,9 @@ class LabResultServiceImplTest {
         when(clinicalTestResultRepository.saveAndFlush(any(ClinicalTestResult.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
+    /** Account id and person id differ on purpose: ownership must be checked by person id. */
     private void loginAsPatient(long patientId) {
-        UserPrincipal principal = UserPrincipal.create(patientId, "0912345678", "benh_nhan");
+        UserPrincipal principal = UserPrincipal.create(patientId + 1000, patientId, "0912345678", "PATIENT");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }
@@ -362,6 +363,33 @@ class LabResultServiceImplTest {
             when(medicalVisitRepository.findById(VISIT_ID)).thenReturn(Optional.of(visit("CAP")));
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(
                     MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build()));
+
+            assertError(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA, () -> service.getLabResults(VISIT_ID));
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Patient reads own result (owner matched by person id, not account id)")
+        void getLabResults_patient_reads_own_result() {
+            loginAsPatient(PATIENT_ID);
+            when(clinicalTestResultRepository.findFirstByMedicalVisitIdOrderByClinicalTestResultIdAsc(VISIT_ID))
+                    .thenReturn(Optional.of(parent("CAP")));
+            when(medicalVisitRepository.findById(VISIT_ID)).thenReturn(Optional.of(visit("CAP")));
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build()));
+            when(acuteRepository.findById(RESULT_ID)).thenReturn(Optional.empty());
+
+            LabResultResponse res = service.getLabResults(VISIT_ID);
+
+            assertEquals(String.valueOf(RECORD_ID), res.getRecordId());
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Patient cannot read a result whose exam is gone")
+        void getLabResults_patient_exam_missing() {
+            loginAsPatient(PATIENT_ID);
+            when(clinicalTestResultRepository.findFirstByMedicalVisitIdOrderByClinicalTestResultIdAsc(VISIT_ID))
+                    .thenReturn(Optional.of(parent("CAP")));
+            when(medicalVisitRepository.findById(VISIT_ID)).thenReturn(Optional.empty());
 
             assertError(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA, () -> service.getLabResults(VISIT_ID));
         }
