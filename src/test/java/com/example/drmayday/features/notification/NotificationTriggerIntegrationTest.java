@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -97,6 +98,9 @@ class NotificationTriggerIntegrationTest {
         transactionTemplate.executeWithoutResult(tx -> {
             jdbc.update("DELETE FROM thongbao WHERE ma_tai_khoan IN "
                     + "(SELECT ma_tai_khoan FROM taikhoan WHERE ma_nguoi IN (?, ?, ?))", doctorId, patientId, otherId);
+            jdbc.update("DELETE FROM chitietdonthuoc WHERE ma_don_thuoc IN "
+                    + "(SELECT ma_don_thuoc FROM donthuoc WHERE ma_ho_so = ?)", recordId);
+            jdbc.update("DELETE FROM donthuoc WHERE ma_ho_so = ?", recordId);
             String results = "SELECT k.ma_ket_qua_can_lam_sang FROM ketquacanlamsang k "
                     + "JOIN phienkham p ON p.ma_phien_kham = k.ma_phien_kham WHERE p.ma_ho_so = ?";
             jdbc.update("DELETE FROM ketquacanlamsangman WHERE ma_ket_qua_can_lam_sang IN (" + results + ")", recordId);
@@ -171,6 +175,45 @@ class NotificationTriggerIntegrationTest {
                         .header("Authorization", otherBearer))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("1003"));
+    }
+
+    @Test
+    @DisplayName("[Happy Path] Kê đơn trong phiên khám: lưu ma_phien_kham và báo general kèm thuốc cần ngừng")
+    void prescription_savedWithExamAndNotifies() throws Exception {
+        String body = """
+                {"record_id":%d,"exam_id":%d,"stop_medication_next_time":true,
+                 "medications_to_stop_before_follow_up":"Cetirizin 3 ngày",
+                 "items":[{"custom_medicine_name":"Thuốc A","dosage":"1 viên/ngày","duration":"7 ngày"}]}
+                """.formatted(recordId, examId);
+        var result = mockMvc.perform(post("/api/v1/prescriptions").header("Authorization", doctorBearer)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+        String response = result.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(201, result.getStatus(), response);
+        Map<String, Object> saved = jdbc.queryForMap(
+                "SELECT ma_don_thuoc, ma_phien_kham FROM donthuoc WHERE ma_ho_so = ?", recordId);
+        assertEquals(examId, ((Number) saved.get("ma_phien_kham")).longValue());
+        assertTrue(response.contains("\"exam_id\":\"" + examId + "\""), response);
+
+        List<Map<String, Object>> rows = notifications();
+        assertEquals(1, rows.size());
+        assertEquals("Đơn thuốc mới", rows.get(0).get("tieu_de"));
+        assertEquals("general", rows.get(0).get("loai"));
+        assertEquals(String.valueOf(saved.get("ma_don_thuoc")), rows.get(0).get("ma_tham_chieu"));
+        assertTrue(((String) rows.get(0).get("noi_dung")).contains("Cetirizin 3 ngày"));
+    }
+
+    @Test
+    @DisplayName("[Exception Path] Kê đơn với phiên khám không thuộc hồ sơ trả 404 và không lưu gì")
+    void prescription_examOfAnotherRecord() throws Exception {
+        String body = """
+                {"record_id":%d,"exam_id":%d,
+                 "items":[{"custom_medicine_name":"Thuốc A","dosage":"1 viên/ngày","duration":"7 ngày"}]}
+                """.formatted(recordId, Long.MAX_VALUE);
+        mockMvc.perform(post("/api/v1/prescriptions").header("Authorization", doctorBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM donthuoc WHERE ma_ho_so = ?", Integer.class, recordId));
+        assertEquals(0, notifications().size());
     }
 
     @Test

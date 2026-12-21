@@ -17,6 +17,7 @@ import com.example.drmayday.features.prescription.dto.UpsertStopMedicationReques
 import com.example.drmayday.features.notification.event.PatientNotificationMessages;
 import com.example.drmayday.features.prescription.service.PrescriptionService;
 import com.example.drmayday.repository.MedicalRecordRepository;
+import com.example.drmayday.repository.MedicalVisitRepository;
 import com.example.drmayday.repository.MedicationDiscontinuationRepository;
 import com.example.drmayday.repository.MedicationRepository;
 import com.example.drmayday.repository.PrescriptionItemRepository;
@@ -67,6 +68,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     private final MedicationRepository medicationRepository;
     private final MedicationDiscontinuationRepository discontinuationRepository;
     private final MedicalRecordRepository medicalRecordRepository;
+    private final MedicalVisitRepository medicalVisitRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public PrescriptionServiceImpl(PrescriptionRepository prescriptionRepository,
@@ -74,12 +76,14 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                                    MedicationRepository medicationRepository,
                                    MedicationDiscontinuationRepository discontinuationRepository,
                                    MedicalRecordRepository medicalRecordRepository,
+                                   MedicalVisitRepository medicalVisitRepository,
                                    ApplicationEventPublisher eventPublisher) {
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionItemRepository = prescriptionItemRepository;
         this.medicationRepository = medicationRepository;
         this.discontinuationRepository = discontinuationRepository;
         this.medicalRecordRepository = medicalRecordRepository;
+        this.medicalVisitRepository = medicalVisitRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -91,9 +95,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER, "Thiếu nội dung đơn thuốc");
         }
         requireId(req.getRecordId(), "record_id");
+        requireId(req.getExamId(), "exam_id");
         MedicalRecord record = medicalRecordRepository.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                         "Không tìm thấy hồ sơ bệnh án " + req.getRecordId()));
+        medicalVisitRepository.findById(req.getExamId())
+                .filter(visit -> req.getRecordId().equals(visit.getMedicalRecordId()))
+                .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND,
+                        "Không tìm thấy phiên khám " + req.getExamId()
+                                + " thuộc hồ sơ bệnh án " + req.getRecordId()));
 
         String status = req.getTrangThaiDon() == null ? STATUS_IN_TREATMENT : req.getTrangThaiDon();
         validateStatus(status);
@@ -104,6 +114,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         Prescription prescription = prescriptionRepository.save(Prescription.builder()
                 .medicalRecordId(req.getRecordId())
+                .medicalVisitId(req.getExamId())
                 .prescriptionDate(req.getNgayKeDon() != null ? req.getNgayKeDon() : LocalDate.now())
                 .prescriptionStatus(status)
                 .treatmentNotes(req.getGhiChuDieuTri())
