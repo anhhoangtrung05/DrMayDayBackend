@@ -45,7 +45,10 @@ public class ActivityAssessmentServiceImpl implements ActivityAssessmentService 
     @Override
     @Transactional
     public ActivityAssessmentResponse upsertActivityAssessment(UpsertActivityAssessmentRequest req) {
-        Long examId = ChronicExamSupport.requireValidExamId(req != null ? req.getExamId() : null);
+        if (req == null) {
+            throw new IllegalArgumentException("Dữ liệu đánh giá mức độ hoạt động bệnh không được để trống");
+        }
+        Long examId = ChronicExamSupport.requireValidExamId(req.getExamId());
         MedicalVisit visit = ChronicExamSupport.requireChronicVisit(
                 medicalVisitRepository, examId, MISMATCH_MESSAGE);
 
@@ -150,19 +153,18 @@ public class ActivityAssessmentServiceImpl implements ActivityAssessmentService 
     }
 
     private Long resolveCurrentPersonId() {
-        return userAccountRepository.findById(SecurityUtils.getCurrentUserId())
+        Person person = userAccountRepository.findById(SecurityUtils.getCurrentUserId())
                 .map(account -> account.getPerson())
-                .map(Person::getPersonId)
                 .orElse(null);
+        return person != null ? person.getPersonId() : null;
     }
 
     private String resolveAssessorName(Long assessorId) {
         if (assessorId == null) {
             return null;
         }
-        return personRepository.findById(assessorId)
-                .map(Person::getFullName)
-                .orElse(null);
+        Person person = personRepository.findById(assessorId).orElse(null);
+        return person != null ? person.getFullName() : null;
     }
 
     private String trimToNull(String value) {

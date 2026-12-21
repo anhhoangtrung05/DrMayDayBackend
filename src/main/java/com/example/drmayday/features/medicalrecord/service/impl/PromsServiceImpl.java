@@ -43,7 +43,11 @@ public class PromsServiceImpl implements PromsService {
     @Override
     @Transactional
     public PromsResponse upsertProms(UpsertPromsRequest req) {
-        Long examId = ChronicExamSupport.requireValidExamId(req != null ? req.getExamId() : null);
+        if (req == null) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Yêu cầu cập nhật PROMs không được để trống");
+        }
+
+        Long examId = ChronicExamSupport.requireValidExamId(req.getExamId());
         MedicalVisit visit = ChronicExamSupport.requireChronicVisit(
                 medicalVisitRepository, examId, MISMATCH_MESSAGE);
 

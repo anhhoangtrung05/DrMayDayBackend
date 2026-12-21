@@ -39,7 +39,7 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         # jjwt-jackson puts Jackson 2 on the classpath; JsonNode fields use Jackson 3 (tools.jackson).
         type:
-          json_format_mapper: jackson3
+          "[json_format_mapper]": jackson3
 
 jwt:
   secret: ${JWT_SECRET:change-this-secret-in-production-please-use-env-var}

@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -107,16 +106,20 @@ public class FormAnswerWriter {
             List<FormQuestion> locked = questionRepository.lockAllForShare(new TreeSet<>(seen));
             locks.restoreLockTimeout(previousTimeout);
             return locked;
-        }).stream().collect(Collectors.toMap(FormQuestion::getQuestionId, Function.identity()));
-        Set<Long> sectionIds = questions.values().stream().map(FormQuestion::getSectionId).collect(Collectors.toSet());
-        Map<Long, FormSection> sections = sectionRepository.findAllById(sectionIds).stream()
-                .collect(Collectors.toMap(FormSection::getSectionId, Function.identity()));
+        }).stream().collect(Collectors.toMap(question -> question.getQuestionId(), question -> question));
+        Set<Long> sectionIds = questions.values().stream()
+                .map(question -> question.getSectionId())
+                .collect(Collectors.toSet());
+        Map<Long, FormSection> sections = new java.util.HashMap<>();
+        for (FormSection section : sectionRepository.findAllById(sectionIds)) {
+            sections.put(section.getSectionId(), section);
+        }
         Set<String> choiceIds = questions.values().stream()
                 .filter(q -> "radio".equals(q.getQuestionType()) || "checkbox".equals(q.getQuestionType()))
-                .map(FormQuestion::getQuestionId).collect(Collectors.toSet());
+                .map(question -> question.getQuestionId()).collect(Collectors.toSet());
         Map<String, List<QuestionOption>> options = choiceIds.isEmpty() ? Map.of()
                 : optionRepository.findByQuestionIdIn(choiceIds).stream()
-                        .collect(Collectors.groupingBy(QuestionOption::getQuestionId));
+                        .collect(Collectors.groupingBy(option -> option.getQuestionId()));
 
         List<ResolvedAnswer> resolved = new ArrayList<>(items.size());
         for (AnswerItemRequest item : items) {
@@ -138,10 +141,13 @@ public class FormAnswerWriter {
         if (items.isEmpty()) {
             return;
         }
-        List<String> questionIds = items.stream().map(ResolvedAnswer::questionId).toList();
+        List<String> questionIds = new ArrayList<>(items.size());
+        for (ResolvedAnswer item : items) {
+            questionIds.add(item.questionId());
+        }
         Map<String, FormAnswer> existing = answerRepository
                 .findByMedicalRecordIdAndQuestionIdIn(record.getMedicalRecordId(), questionIds).stream()
-                .collect(Collectors.toMap(FormAnswer::getQuestionId, Function.identity()));
+                .collect(Collectors.toMap(answer -> answer.getQuestionId(), answer -> answer));
 
         for (ResolvedAnswer item : items) {
             FormAnswer current = existing.get(item.questionId());
@@ -289,7 +295,7 @@ public class FormAnswerWriter {
             throw invalid(id, "answer_value phải là một mảng các giá trị lựa chọn");
         }
         Map<String, QuestionOption> byValue = options.stream()
-                .collect(Collectors.toMap(QuestionOption::getValue, Function.identity()));
+                .collect(Collectors.toMap(questionOption -> questionOption.getValue(), questionOption -> questionOption));
         Set<String> chosen = new LinkedHashSet<>();
         ArrayNode stored = JsonNodeFactory.instance.arrayNode();
         for (JsonNode element : value) {

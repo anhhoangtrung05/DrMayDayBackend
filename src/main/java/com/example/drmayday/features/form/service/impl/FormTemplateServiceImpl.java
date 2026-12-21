@@ -45,7 +45,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -388,7 +387,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         List<QuestionOption> existing = new ArrayList<>(optionRepository.findByQuestionId(questionId));
         existing.sort(optionOrder());
         Map<Long, QuestionOption> existingById = existing.stream()
-                .collect(Collectors.toMap(QuestionOption::getOptionId, Function.identity()));
+                .collect(Collectors.toMap(option -> option.getOptionId(), option -> option));
         List<UpdateOptionRequest> requested = request.has("options") ? request.getOptions() : null;
 
         Set<Long> keptIds = new HashSet<>();
@@ -417,9 +416,17 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         String type = request.has("type_question") ? request.getTypeQuestion() : question.getQuestionType();
         boolean required = request.has("is_required") ? request.getRequired() : Boolean.TRUE.equals(question.getRequired());
         checkTypeAndRequired(type, required);
-        List<String> finalValues = requested != null
-                ? requested.stream().map(o -> o.optionValue().trim()).toList()
-                : existing.stream().map(QuestionOption::getValue).toList();
+        List<String> finalValues;
+        if (requested != null) {
+            finalValues = requested.stream().map(o -> o.optionValue().trim()).toList();
+        } else {
+            finalValues = new ArrayList<>();
+            for (QuestionOption option : existing) {
+                if (option != null) {
+                    finalValues.add(option.getValue());
+                }
+            }
+        }
         validateOptions(type, finalValues);
         JsonNode showIf = request.has("show_if_answer")
                 ? jsonObjectOrNull(request.getShowIfAnswer(), "show_if_answer") : question.getDisplayCondition();
@@ -449,7 +456,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 : existing.stream().filter(o -> !keptIds.contains(o.getOptionId())).toList();
         if (answered && !dropped.isEmpty()) {
             // The query is ordered by choice id, so the first dropped id in use is the lowest one (D30).
-            Set<Long> droppedIds = dropped.stream().map(QuestionOption::getOptionId).collect(Collectors.toSet());
+            Set<Long> droppedIds = dropped.stream().map(o -> o.getOptionId()).collect(Collectors.toSet());
             answerRepository.findUsedOptionIds(questionId).stream().filter(droppedIds::contains).findFirst()
                     .ifPresent(id -> {
                         throw new AppException(ErrorCode.OPTION_IN_USE, "Lựa chọn " + existingById.get(id).getValue()
@@ -525,8 +532,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         optionRepository.deleteAll(dropped);
         optionRepository.flush();
 
-        Map<Long, QuestionOption> existingById = existing.stream()
-                .collect(Collectors.toMap(QuestionOption::getOptionId, Function.identity()));
+        Map<Long, QuestionOption> existingById = new java.util.HashMap<>();
+        for (QuestionOption option : existing) {
+            existingById.put(option.getOptionId(), option);
+        }
         boolean anyValueChanged = false;
         for (UpdateOptionRequest element : requested) {
             if (element.id() == null) {
@@ -582,7 +591,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         FormQuestion parent = questionRepository.lockForShare(parentId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_QUESTION_NOT_FOUND));
         String parentTemplate = sectionRepository.findById(parent.getSectionId())
-                .map(FormSection::getTemplateId)
+                .map(section -> section.getTemplateId())
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_QUESTION_NOT_FOUND));
         if (!parentTemplate.equals(templateId)) {
             throw invalid("Câu hỏi cha phải thuộc cùng mẫu phiếu với câu hỏi này");
@@ -593,7 +602,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
             if (cursor.equals(question.getQuestionId()) || !visited.add(cursor)) {
                 throw invalid("Câu hỏi cha này tạo thành vòng lặp với chuỗi câu hỏi cha hiện có");
             }
-            cursor = questionRepository.findById(cursor).map(FormQuestion::getParentQuestionId).orElse(null);
+            cursor = questionRepository.findById(cursor)
+                    .map(questionInChain -> questionInChain.getParentQuestionId())
+                    .orElse(null);
         }
     }
 
@@ -620,7 +631,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
             FormSection section = sectionRepository.lockForUpdate(sectionId)
                     .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_SECTION_NOT_FOUND));
             List<String> questionIds = questionRepository.lockBySectionForUpdate(sectionId).stream()
-                    .map(FormQuestion::getQuestionId).toList();
+                    .map(question -> question.getQuestionId()).toList();
             if (!questionIds.isEmpty()) {
                 if (answerRepository.existsByQuestionIdIn(questionIds)) {
                     throw FormLockSupport.conflict(ErrorCode.SECTION_HAS_ANSWERS);
@@ -669,23 +680,27 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
         List<FormSection> sections = new ArrayList<>(sectionRepository.findByTemplateId(templateId));
-        sections.sort(Comparator.comparing(FormSection::getDisplayOrder, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(FormSection::getSectionId));
-        List<Long> sectionIds = sections.stream().map(FormSection::getSectionId).toList();
+        sections.sort(Comparator.comparing((FormSection section) -> section.getDisplayOrder(),
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(section -> section.getSectionId()));
+        List<Long> sectionIds = sections.stream()
+                .map((FormSection section) -> section.getSectionId())
+                .toList();
 
         List<FormQuestion> questions = sectionIds.isEmpty()
                 ? List.of() : questionRepository.findBySectionIdIn(sectionIds);
-        List<String> questionIds = questions.stream().map(FormQuestion::getQuestionId).toList();
+        List<String> questionIds = questions.stream().map(question -> question.getQuestionId()).toList();
         List<QuestionOption> options = questionIds.isEmpty()
                 ? List.of() : optionRepository.findByQuestionIdIn(questionIds);
 
         Map<String, List<QuestionOption>> optionsByQuestion = options.stream()
                 .sorted(optionOrder())
-                .collect(Collectors.groupingBy(QuestionOption::getQuestionId));
+                .collect(Collectors.groupingBy(option -> option.getQuestionId()));
         Map<Long, List<QuestionResponse>> questionsBySection = questions.stream()
-                .sorted(Comparator.comparing(FormQuestion::getDisplayOrder, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(FormQuestion::getQuestionId))
-                .collect(Collectors.groupingBy(FormQuestion::getSectionId,
+                .sorted(Comparator.comparing((FormQuestion question) -> question.getDisplayOrder(),
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing((FormQuestion question) -> question.getQuestionId()))
+                .collect(Collectors.groupingBy(question -> question.getSectionId(),
                         Collectors.mapping(q -> QuestionResponse.from(q, optionsByQuestion.get(q.getQuestionId())),
                                 Collectors.toList())));
 
@@ -700,9 +715,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         // Share lock: the parent can't be deleted or changed by ques02 until this question is saved.
         FormQuestion parent = questionRepository.lockForShare(parentId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_QUESTION_NOT_FOUND));
-        String parentTemplate = sectionRepository.findById(parent.getSectionId())
-                .map(FormSection::getTemplateId)
+        FormSection parentSection = sectionRepository.findById(parent.getSectionId())
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_QUESTION_NOT_FOUND));
+        String parentTemplate = parentSection.getTemplateId();
         if (!parentTemplate.equals(section.getTemplateId())) {
             throw invalid("Câu hỏi cha phải thuộc cùng mẫu phiếu với phần này");
         }
@@ -761,8 +776,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     }
 
     private static Comparator<QuestionOption> optionOrder() {
-        return Comparator.comparing(QuestionOption::getDisplayOrder, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
-                .thenComparing(QuestionOption::getOptionId);
+        return Comparator.comparing(
+                        (QuestionOption option) -> option.getDisplayOrder(),
+                        Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
+                .thenComparing((QuestionOption option) -> option.getOptionId());
     }
 
     private static AppException invalid(String message) {

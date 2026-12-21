@@ -152,7 +152,7 @@ class NotificationServiceImplTest {
             assertThat(actual.page()).isEqualTo(1);
             assertThat(actual.size()).isEqualTo(20);
             assertThat(actual.totalElements()).isEqualTo(2);
-            assertThat(actual.content()).extracting(NotificationResponse::id).containsExactly(1L, 2L);
+            assertThat(actual.content()).extracting(notification -> notification.id()).containsExactly(1L, 2L);
         }
 
         @Test
