@@ -55,6 +55,7 @@ class LabResultServiceImplTest {
     @Mock private ClinicalTestResultRepository clinicalTestResultRepository;
     @Mock private AcuteClinicalTestResultRepository acuteRepository;
     @Mock private ChronicClinicalTestResultRepository chronicRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks private LabResultServiceImpl service;
 
@@ -148,6 +149,14 @@ class LabResultServiceImplTest {
             ArgumentCaptor<AcuteClinicalTestResult> cap = ArgumentCaptor.forClass(AcuteClinicalTestResult.class);
             verify(acuteRepository).saveAndFlush(cap.capture());
             assertEquals(RESULT_ID, cap.getValue().getClinicalTestResultId());
+
+            ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            var notification = (com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue();
+            assertEquals(Long.valueOf(PATIENT_ID), notification.patientId());
+            assertEquals("lab_result", notification.type());
+            assertEquals("Đã có kết quả cận lâm sàng", notification.title());
+            assertEquals(String.valueOf(VISIT_ID), notification.referenceId());
         }
 
         @Test
@@ -166,6 +175,10 @@ class LabResultServiceImplTest {
             assertEquals(new BigDecimal("12.5"), res.getCrp());
             // PUT replaces the result, so the subtype field that was not sent is cleared.
             assertNull(res.getLym());
+            ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            assertEquals("Kết quả cận lâm sàng được cập nhật",
+                    ((com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue()).title());
         }
 
         @Test
@@ -281,6 +294,8 @@ class LabResultServiceImplTest {
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.empty());
 
             assertError(ErrorCode.MEDICAL_RECORD_NOT_FOUND, () -> service.upsertLabResults(request().build()));
+
+            verify(eventPublisher, never()).publishEvent(any(Object.class));
         }
 
         @Test

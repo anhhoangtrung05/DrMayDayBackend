@@ -68,6 +68,7 @@ class PrescriptionServiceImplTest {
     @Mock private MedicationRepository medicationRepository;
     @Mock private MedicationDiscontinuationRepository discontinuationRepository;
     @Mock private MedicalRecordRepository medicalRecordRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks private PrescriptionServiceImpl service;
 
@@ -187,6 +188,32 @@ class PrescriptionServiceImplTest {
             assertEquals("Thuốc nam", res.getItems().get(1).getTenThuocBoSung());
             assertNull(res.getItems().get(1).getTenThuoc());
             assertEquals("1000", res.getItems().get(0).getChiTietId());
+
+            org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            var notification = (com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue();
+            assertEquals(Long.valueOf(PATIENT_ID), notification.patientId());
+            assertEquals("general", notification.type());
+            assertEquals("Đơn thuốc mới", notification.title());
+            assertEquals(String.valueOf(PRESCRIPTION_ID), notification.referenceId());
+            assertFalse(notification.body().contains("ngừng thuốc"));
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Notification mentions medications to stop before the follow-up")
+        void createPrescription_notification_mentions_stop_medication() {
+            givenRecord();
+            givenSavesAssignIds();
+            CreatePrescriptionRequest req = createRequest(List.of(freeTextItem("Thuốc nam")));
+            req.setNgungThuocLanSau(true);
+            req.setThuocCanNgungTruocTaiKham("Cetirizin 3 ngày");
+
+            service.createPrescription(req);
+
+            org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            assertTrue(((com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue()).body()
+                    .contains("cần ngừng thuốc trước lần tái khám tới: Cetirizin 3 ngày"));
         }
 
         @Test
@@ -240,6 +267,8 @@ class PrescriptionServiceImplTest {
 
             assertError(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                     () -> service.createPrescription(createRequest(List.of(freeTextItem("A")))));
+
+            verify(eventPublisher, never()).publishEvent(any(Object.class));
         }
 
         @Test
