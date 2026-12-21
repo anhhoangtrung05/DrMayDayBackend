@@ -129,14 +129,14 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         return PrescriptionResponse.from(prescription, items, medicineNames(items));
     }
 
-    /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, status, date-range, and pagination filters. */
+    /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, exam, status, date-range, and pagination filters. */
     @Override
     @Transactional(readOnly = true)
-    public List<PrescriptionResponse> getPrescriptions(Long recordId, String status, LocalDate prescribedFrom,
+    public List<PrescriptionResponse> getPrescriptions(Long recordId, Long examId, String status, LocalDate prescribedFrom,
                                                        LocalDate prescribedTo, Integer page, Integer pageSize) {
-        if (recordId == null && status == null && prescribedFrom == null && prescribedTo == null) {
+        if (recordId == null && examId == null && status == null && prescribedFrom == null && prescribedTo == null) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER,
-                    "Cần truyền ít nhất một bộ lọc: record_id, prescription_status, prescribed_from hoặc prescribed_to");
+                    "Cần truyền ít nhất một bộ lọc: record_id, exam_id, prescription_status, prescribed_from hoặc prescribed_to");
         }
         if (status != null) {
             validateStatus(status);
@@ -159,8 +159,13 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         if (recordId != null) {
             checkPatientAccessToRecord(recordId);
         }
+        if (examId != null) {
+            // A missing exam simply matches nothing; an existing one must belong to the calling patient.
+            medicalVisitRepository.findById(examId)
+                    .ifPresent(visit -> checkPatientAccessToRecord(visit.getMedicalRecordId()));
+        }
 
-        Page<Prescription> resultPage = prescriptionRepository.findFiltered(recordId, status, prescribedFrom,
+        Page<Prescription> resultPage = prescriptionRepository.findFiltered(recordId, examId, status, prescribedFrom,
                 prescribedTo, patientId, PageRequest.of(pageNumber - 1, size,
                         Sort.by(Sort.Order.desc("prescriptionDate"), Sort.Order.desc("prescriptionId"))));
         List<Prescription> prescriptions = resultPage.getContent();
