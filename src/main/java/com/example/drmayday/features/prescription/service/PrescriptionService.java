@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 @Service
 public class PrescriptionService {
 
-
     static final String STATUS_IN_TREATMENT = "DANG_DIEU_TRI";
     static final Set<String> VALID_STATUSES = Set.of(STATUS_IN_TREATMENT, "HOAN_THANH", "HUY");
 
@@ -105,11 +104,11 @@ public class PrescriptionService {
 
     /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, status, date-range, and pagination filters. */
     @Transactional(readOnly = true)
-    public List<PrescriptionResponse> getPrescriptions(Long recordId, String status, LocalDate prescribedFrom,
+    public List<PrescriptionResponse> getPrescriptions(Long recordId, Long examId, String status, LocalDate prescribedFrom,
                                                        LocalDate prescribedTo, Integer page, Integer pageSize) {
-        if (recordId == null && status == null && prescribedFrom == null && prescribedTo == null) {
+        if (recordId == null && examId == null && status == null && prescribedFrom == null && prescribedTo == null) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER,
-                    "Cần truyền ít nhất một bộ lọc: record_id, prescription_status, prescribed_from hoặc prescribed_to");
+                    "Cần truyền ít nhất một bộ lọc: record_id, exam_id, prescription_status, prescribed_from hoặc prescribed_to");
         }
         if (status != null) {
             validateStatus(status);
@@ -133,7 +132,7 @@ public class PrescriptionService {
             checkPatientAccessToRecord(recordId);
         }
 
-        Page<Prescription> resultPage = prescriptionRepository.findFiltered(recordId, status, prescribedFrom,
+        Page<Prescription> resultPage = prescriptionRepository.findFiltered(recordId, examId, status, prescribedFrom,
                 prescribedTo, patientId, PageRequest.of(pageNumber - 1, size,
                         Sort.by(Sort.Order.desc("prescriptionDate"), Sort.Order.desc("prescriptionId"))));
         List<Prescription> prescriptions = resultPage.getContent();
