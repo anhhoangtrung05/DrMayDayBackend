@@ -432,7 +432,7 @@ class PrescriptionServiceImplTest {
             Prescription second = prescription();
             second.setPrescriptionId(101L);
             givenRecord();
-            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(Pageable.class)))
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(first, second)));
             when(prescriptionItemRepository.findByPrescriptionIdInOrderByPrescriptionItemIdAsc(anyCollection()))
                     .thenReturn(List.of(
@@ -442,7 +442,7 @@ class PrescriptionServiceImplTest {
                     Medication.builder().medicationId("T01").medicationName("Paracetamol").build()));
 
             List<PrescriptionResponse> res = service.getPrescriptions(
-                    RECORD_ID, "DANG_DIEU_TRI", null, null, 2, 10);
+                    RECORD_ID, null, "DANG_DIEU_TRI", null, null, 2, 10);
 
             assertEquals(2, res.size());
             assertEquals(2, res.get(0).getItems().size());
@@ -452,7 +452,7 @@ class PrescriptionServiceImplTest {
             verify(medicationRepository, times(1)).findAllById(anyIterable());
             assertTrue(res.get(1).getItems().isEmpty());
             ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-            verify(prescriptionRepository).findFiltered(any(), any(), any(), any(), any(), pageable.capture());
+            verify(prescriptionRepository).findFiltered(any(), any(), any(), any(), any(), any(), pageable.capture());
             assertEquals(1, pageable.getValue().getPageNumber());
             assertEquals(10, pageable.getValue().getPageSize());
         }
@@ -460,13 +460,13 @@ class PrescriptionServiceImplTest {
         @Test
         @DisplayName("[Happy Path] Filters by prescribed date")
         void getPrescriptions_filters_by_prescribed_date() {
-            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(Pageable.class)))
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(prescription())));
             when(prescriptionItemRepository.findByPrescriptionIdInOrderByPrescriptionItemIdAsc(anyCollection()))
                     .thenReturn(List.of());
 
             List<PrescriptionResponse> res = service.getPrescriptions(
-                    null, null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), null, null);
+                    null, null, null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), null, null);
 
             assertEquals(1, res.size());
             assertEquals(String.valueOf(RECORD_ID), res.get(0).getRecordId());
@@ -476,10 +476,10 @@ class PrescriptionServiceImplTest {
         @DisplayName("[Alternate Path] No prescriptions")
         void getPrescriptions_no_prescriptions() {
             givenRecord();
-            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(Pageable.class)))
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of()));
 
-            assertTrue(service.getPrescriptions(RECORD_ID, null, null, null, null, null).isEmpty());
+            assertTrue(service.getPrescriptions(RECORD_ID, null, null, null, null, null, null).isEmpty());
             verify(prescriptionItemRepository, never()).findByPrescriptionIdInOrderByPrescriptionItemIdAsc(anyCollection());
         }
 
@@ -487,21 +487,21 @@ class PrescriptionServiceImplTest {
         @DisplayName("[Unhappy Path] Missing both filters")
         void getPrescriptions_missing_both_filters() {
             assertError(ErrorCode.MISSING_REQUIRED_PARAMETER,
-                    () -> service.getPrescriptions(null, null, null, null, null, null));
+                    () -> service.getPrescriptions(null, null, null, null, null, null, null));
         }
 
         @Test
         @DisplayName("[Unhappy Path] Invalid date range")
         void getPrescriptions_invalid_date_range() {
             assertError(ErrorCode.INVALID_PARAMETER_VALUE, () -> service.getPrescriptions(
-                    null, null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), null, null));
+                    null, null, null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 1), null, null));
         }
 
         @Test
         @DisplayName("[Unhappy Path] Invalid page size")
         void getPrescriptions_invalid_page_size() {
             assertError(ErrorCode.INVALID_PARAMETER_VALUE,
-                    () -> service.getPrescriptions(RECORD_ID, null, null, null, 1, 101));
+                    () -> service.getPrescriptions(RECORD_ID, null, null, null, null, 1, 101));
         }
 
         @Test
@@ -509,10 +509,10 @@ class PrescriptionServiceImplTest {
         void getPrescriptions_patient_reads_own_record() {
             loginAsPatient(PATIENT_ID);
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(RECORD_ID, PATIENT_ID)));
-            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(Pageable.class)))
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of()));
 
-            assertTrue(service.getPrescriptions(RECORD_ID, null, null, null, null, null).isEmpty());
+            assertTrue(service.getPrescriptions(RECORD_ID, null, null, null, null, null, null).isEmpty());
         }
 
         @Test
@@ -522,8 +522,48 @@ class PrescriptionServiceImplTest {
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(RECORD_ID, PATIENT_ID)));
 
             assertError(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
-                    () -> service.getPrescriptions(RECORD_ID, null, null, null, null, null));
-            verify(prescriptionRepository, never()).findFiltered(any(), any(), any(), any(), any(), any());
+                    () -> service.getPrescriptions(RECORD_ID, null, null, null, null, null, null));
+            verify(prescriptionRepository, never()).findFiltered(any(), any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Filters by exam alone")
+        void getPrescriptions_filters_by_exam() {
+            Prescription inExam = prescription();
+            inExam.setMedicalVisitId(EXAM_ID);
+            givenRecord();
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(inExam)));
+            when(prescriptionItemRepository.findByPrescriptionIdInOrderByPrescriptionItemIdAsc(anyCollection()))
+                    .thenReturn(List.of());
+
+            List<PrescriptionResponse> res = service.getPrescriptions(null, EXAM_ID, null, null, null, null, null);
+
+            assertEquals(1, res.size());
+            assertEquals(String.valueOf(EXAM_ID), res.get(0).getExamId());
+            verify(prescriptionRepository).findFiltered(org.mockito.ArgumentMatchers.isNull(),
+                    org.mockito.ArgumentMatchers.eq(EXAM_ID), any(), any(), any(), any(), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Patient filters by another patient's exam")
+        void getPrescriptions_patient_filters_another_patients_exam() {
+            loginAsPatient(99L);
+            givenRecord();
+
+            assertError(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
+                    () -> service.getPrescriptions(null, EXAM_ID, null, null, null, null, null));
+            verify(prescriptionRepository, never()).findFiltered(any(), any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Unknown exam matches nothing")
+        void getPrescriptions_unknown_exam() {
+            when(medicalVisitRepository.findById(404L)).thenReturn(Optional.empty());
+            when(prescriptionRepository.findFiltered(any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of()));
+
+            assertTrue(service.getPrescriptions(null, 404L, null, null, null, null, null).isEmpty());
         }
     }
 

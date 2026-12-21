@@ -200,6 +200,21 @@ class NotificationTriggerIntegrationTest {
         assertEquals("general", rows.get(0).get("loai"));
         assertEquals(String.valueOf(saved.get("ma_don_thuoc")), rows.get(0).get("ma_tham_chieu"));
         assertTrue(((String) rows.get(0).get("noi_dung")).contains("Cetirizin 3 ngày"));
+
+        long otherExamId = transactionTemplate.execute(tx -> insertChronicExam(2, LocalDate.of(2026, 12, 20), null));
+        mockMvc.perform(get("/api/v1/prescriptions").param("exam_id", String.valueOf(examId))
+                        .header("Authorization", patientBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].exam_id").value(String.valueOf(examId)));
+        mockMvc.perform(get("/api/v1/prescriptions").param("exam_id", String.valueOf(otherExamId))
+                        .header("Authorization", doctorBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(get("/api/v1/prescriptions").param("exam_id", String.valueOf(examId))
+                        .header("Authorization", otherBearer))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("1003"));
     }
 
     @Test
