@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/medical-records")
 public class MedicalRecordController {
 
     private final MedicalRecordService service;
@@ -32,7 +32,7 @@ public class MedicalRecordController {
      * @param size Maximum number of records per page
      * @return The filtered page of medical records
      */
-    @GetMapping("/medical-records")
+    @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','DOCTOR','PATIENT')")
     public ResponseEntity<BaseResponse<MedicalRecordPageResponse>> listMedicalRecords(
             @RequestParam(name = "patient_id", required = false) String patientId,
@@ -51,7 +51,7 @@ public class MedicalRecordController {
      * @param id Medical-record identifier
      * @return The medical record with its subtype and associated clinical contexts
      */
-    @GetMapping("/medical-records/{id}")
+    @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','DOCTOR','PATIENT')")
     public ResponseEntity<BaseResponse<MedicalRecordDetailResponse>> getMedicalRecord(
             @PathVariable String id) {
@@ -65,7 +65,7 @@ public class MedicalRecordController {
      * @param req Administrative and care-direction fields to update
      * @return The updated medical record
      */
-    @PutMapping("/medical-records/{id}")
+    @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','DOCTOR')")
     public ResponseEntity<BaseResponse<MedicalRecordResponse>> updateMedicalRecord(
             @PathVariable String id,
@@ -79,7 +79,7 @@ public class MedicalRecordController {
      * @param id Medical-record identifier
      * @return A success response with no data
      */
-    @DeleteMapping("/medical-records/{id}")
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','DOCTOR')")
     public ResponseEntity<BaseResponse<Void>> deleteMedicalRecord(@PathVariable String id) {
         service.deleteMedicalRecord(id);
@@ -92,7 +92,7 @@ public class MedicalRecordController {
      * @param req Patient history fields to create or update
      * @return The saved history and whether it was newly created
      */
-    @PutMapping({"/self-history", "/medical-records/self-history"})
+    @PutMapping("/self-history")
     @PreAuthorize("hasAnyRole('ADMIN','DOCTOR')")
     public ResponseEntity<BaseResponse<SelfHistoryResponse>> upsertSelfHistory(
             @Valid @RequestBody UpsertSelfHistoryRequest req) {
