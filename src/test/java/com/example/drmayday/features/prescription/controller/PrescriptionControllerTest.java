@@ -90,7 +90,7 @@ class PrescriptionControllerTest {
             when(prescriptionService.createPrescription(any(CreatePrescriptionRequest.class))).thenReturn(sampleResponse());
 
             mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("""
-                            {"record_id": 1, "prescribed_date": "2026-11-24",
+                            {"record_id": 1, "exam_id": 30, "prescribed_date": "2026-11-24",
                              "items": [{"medicine_id": "T01", "dosage": "1 viên", "duration": "7 ngày"},
                                        {"custom_medicine_name": "Thuốc nam", "dosage": "2 viên", "duration": "5 ngày"}]}
                             """))
@@ -104,6 +104,7 @@ class PrescriptionControllerTest {
             ArgumentCaptor<CreatePrescriptionRequest> captor = ArgumentCaptor.forClass(CreatePrescriptionRequest.class);
             verify(prescriptionService).createPrescription(captor.capture());
             assertEquals(1L, captor.getValue().getRecordId());
+            assertEquals(30L, captor.getValue().getExamId());
             assertEquals(LocalDate.of(2026, 11, 24), captor.getValue().getNgayKeDon());
             assertEquals("T01", captor.getValue().getItems().get(0).getMaThuoc());
         }

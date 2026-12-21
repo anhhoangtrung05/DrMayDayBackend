@@ -61,6 +61,7 @@ class PrescriptionServiceImplTest {
 
     private static final long RECORD_ID = 1L;
     private static final long PRESCRIPTION_ID = 100L;
+    private static final long EXAM_ID = 30L;
     private static final long PATIENT_ID = 5L;
 
     @Mock private PrescriptionRepository prescriptionRepository;
@@ -68,6 +69,8 @@ class PrescriptionServiceImplTest {
     @Mock private MedicationRepository medicationRepository;
     @Mock private MedicationDiscontinuationRepository discontinuationRepository;
     @Mock private MedicalRecordRepository medicalRecordRepository;
+    @Mock private com.example.drmayday.repository.MedicalVisitRepository medicalVisitRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks private PrescriptionServiceImpl service;
 
@@ -101,7 +104,7 @@ class PrescriptionServiceImplTest {
     }
 
     private static CreatePrescriptionRequest createRequest(List<PrescriptionItemRequest> items) {
-        return CreatePrescriptionRequest.builder().recordId(RECORD_ID).items(items).build();
+        return CreatePrescriptionRequest.builder().recordId(RECORD_ID).examId(EXAM_ID).items(items).build();
     }
 
     private static StopInstructionRequest stopRow(String medication, String purpose, String otherDescription) {
@@ -111,6 +114,9 @@ class PrescriptionServiceImplTest {
 
     private void givenRecord() {
         when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(RECORD_ID, PATIENT_ID)));
+        // Only creation looks the exam up; list tests share this fixture.
+        org.mockito.Mockito.lenient().when(medicalVisitRepository.findById(EXAM_ID)).thenReturn(Optional.of(
+                com.example.drmayday.entity.MedicalVisit.builder().medicalVisitId(EXAM_ID).medicalRecordId(RECORD_ID).build()));
     }
 
     private void givenCatalog(String... medicationIds) {
@@ -178,6 +184,7 @@ class PrescriptionServiceImplTest {
 
             assertEquals(String.valueOf(PRESCRIPTION_ID), res.getPrescriptionId());
             assertEquals(String.valueOf(RECORD_ID), res.getRecordId());
+            assertEquals(String.valueOf(EXAM_ID), res.getExamId());
             assertEquals("DANG_DIEU_TRI", res.getTrangThaiDon());
             assertEquals(LocalDate.now(), res.getNgayKeDon());
             assertFalse(res.getNgungThuocLanSau());
@@ -187,6 +194,32 @@ class PrescriptionServiceImplTest {
             assertEquals("Thuốc nam", res.getItems().get(1).getTenThuocBoSung());
             assertNull(res.getItems().get(1).getTenThuoc());
             assertEquals("1000", res.getItems().get(0).getChiTietId());
+
+            org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            var notification = (com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue();
+            assertEquals(Long.valueOf(PATIENT_ID), notification.patientId());
+            assertEquals("general", notification.type());
+            assertEquals("Đơn thuốc mới", notification.title());
+            assertEquals(String.valueOf(PRESCRIPTION_ID), notification.referenceId());
+            assertFalse(notification.body().contains("ngừng thuốc"));
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Notification mentions medications to stop before the follow-up")
+        void createPrescription_notification_mentions_stop_medication() {
+            givenRecord();
+            givenSavesAssignIds();
+            CreatePrescriptionRequest req = createRequest(List.of(freeTextItem("Thuốc nam")));
+            req.setNgungThuocLanSau(true);
+            req.setThuocCanNgungTruocTaiKham("Cetirizin 3 ngày");
+
+            service.createPrescription(req);
+
+            org.mockito.ArgumentCaptor<Object> event = org.mockito.ArgumentCaptor.forClass(Object.class);
+            verify(eventPublisher).publishEvent(event.capture());
+            assertTrue(((com.example.drmayday.features.notification.event.PatientNotificationEvent) event.getValue()).body()
+                    .contains("cần ngừng thuốc trước lần tái khám tới: Cetirizin 3 ngày"));
         }
 
         @Test
@@ -240,6 +273,42 @@ class PrescriptionServiceImplTest {
 
             assertError(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                     () -> service.createPrescription(createRequest(List.of(freeTextItem("A")))));
+
+            verify(eventPublisher, never()).publishEvent(any(Object.class));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Missing exam id")
+        void createPrescription_missing_exam_id() {
+            CreatePrescriptionRequest req = createRequest(List.of(freeTextItem("A")));
+            req.setExamId(null);
+
+            assertError(ErrorCode.MISSING_REQUIRED_PARAMETER, "Thiếu tham số bắt buộc: exam_id",
+                    () -> service.createPrescription(req));
+            verify(prescriptionRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Exam does not belong to the record")
+        void createPrescription_exam_of_another_record() {
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(RECORD_ID, PATIENT_ID)));
+            when(medicalVisitRepository.findById(EXAM_ID)).thenReturn(Optional.of(
+                    com.example.drmayday.entity.MedicalVisit.builder().medicalVisitId(EXAM_ID).medicalRecordId(99L).build()));
+
+            assertError(ErrorCode.EXAM_NOT_FOUND,
+                    () -> service.createPrescription(createRequest(List.of(freeTextItem("A")))));
+            verify(prescriptionRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Exam not found")
+        void createPrescription_exam_not_found() {
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record(RECORD_ID, PATIENT_ID)));
+            when(medicalVisitRepository.findById(EXAM_ID)).thenReturn(Optional.empty());
+
+            assertError(ErrorCode.EXAM_NOT_FOUND,
+                    () -> service.createPrescription(createRequest(List.of(freeTextItem("A")))));
+            verify(prescriptionRepository, never()).save(any());
         }
 
         @Test
