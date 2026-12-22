@@ -126,6 +126,7 @@ public enum ErrorCode {
     UPLOAD_FILE_FAILED(StandardResponseCode.INTERNAL_ERROR, "Tải tệp lên thất bại", HttpStatus.INTERNAL_SERVER_ERROR),
     ANSWER_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy câu trả lời", HttpStatus.NOT_FOUND),
     NOTIFICATION_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND),
+    REQUEST_LOG_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy log request (có thể đã hết hạn)", HttpStatus.NOT_FOUND),
     ANSWER_IMAGE_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy ảnh câu trả lời", HttpStatus.NOT_FOUND),
     ANSWER_IMAGE_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Ảnh đã được gắn vào câu trả lời này", HttpStatus.CONFLICT),
 
