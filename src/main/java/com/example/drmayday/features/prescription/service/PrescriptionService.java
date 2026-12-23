@@ -10,16 +10,20 @@ import java.util.List;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.SecurityUtils;
+import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.MedicationDiscontinuation;
 import com.example.drmayday.entity.Prescription;
 import com.example.drmayday.entity.PrescriptionItem;
 import com.example.drmayday.features.prescription.dto.PrescriptionItemRequest;
 import com.example.drmayday.features.prescription.dto.StopInstructionRequest;
+import com.example.drmayday.features.notification.event.PatientNotificationMessages;
 import com.example.drmayday.repository.MedicalRecordRepository;
+import com.example.drmayday.repository.MedicalVisitRepository;
 import com.example.drmayday.repository.MedicationDiscontinuationRepository;
 import com.example.drmayday.repository.MedicationRepository;
 import com.example.drmayday.repository.PrescriptionItemRepository;
 import com.example.drmayday.repository.PrescriptionRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -58,17 +62,23 @@ public class PrescriptionService {
     private final MedicationRepository medicationRepository;
     private final MedicationDiscontinuationRepository discontinuationRepository;
     private final MedicalRecordRepository medicalRecordRepository;
+    private final MedicalVisitRepository medicalVisitRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PrescriptionService(PrescriptionRepository prescriptionRepository,
                                    PrescriptionItemRepository prescriptionItemRepository,
                                    MedicationRepository medicationRepository,
                                    MedicationDiscontinuationRepository discontinuationRepository,
-                                   MedicalRecordRepository medicalRecordRepository) {
+                                   MedicalRecordRepository medicalRecordRepository,
+                                   MedicalVisitRepository medicalVisitRepository,
+                                   ApplicationEventPublisher eventPublisher) {
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionItemRepository = prescriptionItemRepository;
         this.medicationRepository = medicationRepository;
         this.discontinuationRepository = discontinuationRepository;
         this.medicalRecordRepository = medicalRecordRepository;
+        this.medicalVisitRepository = medicalVisitRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     /** PRESCRIPTIONS_CREATE_PRESCRIPTIONS - Creates a prescription for an existing medical record and its medication items. */
@@ -78,9 +88,15 @@ public class PrescriptionService {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER, "Thiếu nội dung đơn thuốc");
         }
         requireId(req.getRecordId(), "record_id");
-        medicalRecordRepository.findById(req.getRecordId())
+        requireId(req.getExamId(), "exam_id");
+        MedicalRecord record = medicalRecordRepository.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                         "Không tìm thấy hồ sơ bệnh án " + req.getRecordId()));
+        medicalVisitRepository.findById(req.getExamId())
+                .filter(visit -> req.getRecordId().equals(visit.getMedicalRecordId()))
+                .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND,
+                        "Không tìm thấy phiên khám " + req.getExamId()
+                                + " thuộc hồ sơ bệnh án " + req.getRecordId()));
 
         String status = req.getTrangThaiDon() == null ? STATUS_IN_TREATMENT : req.getTrangThaiDon();
         validateStatus(status);
@@ -91,6 +107,7 @@ public class PrescriptionService {
 
         Prescription prescription = prescriptionRepository.save(Prescription.builder()
                 .medicalRecordId(req.getRecordId())
+                .medicalVisitId(req.getExamId())
                 .prescriptionDate(req.getNgayKeDon() != null ? req.getNgayKeDon() : LocalDate.now())
                 .prescriptionStatus(status)
                 .treatmentNotes(req.getGhiChuDieuTri())
@@ -99,10 +116,13 @@ public class PrescriptionService {
                 .build());
 
         List<PrescriptionItem> items = saveItems(prescription.getPrescriptionId(), req.getItems());
+        eventPublisher.publishEvent(PatientNotificationMessages.prescriptionCreated(
+                record.getPatientId(), prescription.getPrescriptionId(),
+                stopMedicationNextTime ? stopMedicationSummary : null));
         return PrescriptionResponse.from(prescription, items, medicineNames(items));
     }
 
-    /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, status, date-range, and pagination filters. */
+    /** PRESCRIPTIONS_GET_PRESCRIPTIONS - Lists prescriptions using record, exam, status, date-range, and pagination filters. */
     @Transactional(readOnly = true)
     public List<PrescriptionResponse> getPrescriptions(Long recordId, Long examId, String status, LocalDate prescribedFrom,
                                                        LocalDate prescribedTo, Integer page, Integer pageSize) {
@@ -130,6 +150,11 @@ public class PrescriptionService {
         }
         if (recordId != null) {
             checkPatientAccessToRecord(recordId);
+        }
+        if (examId != null) {
+            // A missing exam simply matches nothing; an existing one must belong to the calling patient.
+            medicalVisitRepository.findById(examId)
+                    .ifPresent(visit -> checkPatientAccessToRecord(visit.getMedicalRecordId()));
         }
 
         Page<Prescription> resultPage = prescriptionRepository.findFiltered(recordId, examId, status, prescribedFrom,
