@@ -96,8 +96,10 @@ public class SecurityConfig {
             Object authEx = request.getAttribute("AUTH_EXCEPTION");
 
             ErrorCode errorCode;
+            String customMessage = null;
             if (authEx instanceof com.example.drmayday.common.exception.AppException appEx) {
                 errorCode = appEx.getErrorCode();
+                customMessage = appEx.getCustomMessage();
             } else if (authHeader == null || authHeader.isBlank()) {
                 errorCode = ErrorCode.USER_NOT_AUTHENTICATED;
             } else {
@@ -108,7 +110,9 @@ public class SecurityConfig {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");
 
-            BaseResponse<ErrorDetail> baseResponse = BaseResponse.error(errorCode);
+            BaseResponse<ErrorDetail> baseResponse = (customMessage != null && !customMessage.isBlank())
+                    ? BaseResponse.error(errorCode, customMessage, null)
+                    : BaseResponse.error(errorCode);
             response.getWriter().write(objectMapper.writeValueAsString(baseResponse));
         };
     }

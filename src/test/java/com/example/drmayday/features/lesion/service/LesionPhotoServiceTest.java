@@ -86,7 +86,7 @@ class LesionPhotoServiceTest {
     @BeforeEach
     void setUp() {
         service = new LesionPhotoService(photoRepository, attachmentRepository, recordRepository,
-                episodeRepository, locationRepository, new LesionOwnerCheck(userAccountRepository),
+                episodeRepository, locationRepository, new LesionOwnerCheck(userAccountRepository, recordRepository),
                 Clock.fixed(Instant.from(NOW), ZoneOffset.ofHours(7)), storageService);
         logIn("benh_nhan");
         // Stand-in for MinIO presigning: proves the response URL comes from StorageService, not the stored URL.
@@ -786,6 +786,102 @@ class LesionPhotoServiceTest {
             assertEquals(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
                     codeOf(() -> service.deleteLesionPhoto(String.valueOf(PHOTO_ID))));
             verify(photoRepository, never()).delete(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("AssignedDoctorAccess")
+    class AssignedDoctorAccess {
+
+        @Test
+        @DisplayName("[Happy Path] Bác sĩ phụ trách tạo, sửa và xóa ảnh tổn thương")
+        void assignedDoctor_canCreateEditAndDelete() {
+            logIn("bac_si");
+            long doctorPersonId = 88L;
+            when(userAccountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(UserAccount.builder()
+                    .accountId(ACCOUNT_ID).person(Person.builder().personId(doctorPersonId).build()).build()));
+
+            Attachment attachment = Attachment.builder()
+                    .attachmentId(ATTACHMENT_ID).medicalRecordId(RECORD_ID)
+                    .url("http://files.test/a.jpg").storagePath("attachments/a.jpg").mediaType("IMAGE").build();
+            when(attachmentRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(attachment));
+            when(recordRepository.findById(RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PERSON_ID)
+                            .assignedDoctorId(doctorPersonId).build()));
+            when(episodeRepository.findById(EPISODE_ID)).thenReturn(Optional.of(
+                    SkinLesionEpisode.builder().skinLesionEpisodeId(EPISODE_ID).patientId(PERSON_ID)
+                            .chronicMedicalRecordId(RECORD_ID).build()));
+            when(photoRepository.saveAndFlush(any(LesionPhoto.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            LesionPhotoResponse created = service.createLesionPhoto(CreateLesionPhotoRequest.builder()
+                    .attachmentId(String.valueOf(ATTACHMENT_ID))
+                    .episodeId(String.valueOf(EPISODE_ID))
+                    .photographedAt(NOW.minusDays(1))
+                    .build());
+            assertEquals(EPISODE_ID, created.getEpisodeId());
+
+            givenPhoto();
+            LesionPhotoResponse updated = service.editLesionPhoto(String.valueOf(PHOTO_ID),
+                    UpdateLesionPhotoRequest.builder().progressionMilestone("peak").build());
+            assertEquals("peak", updated.getProgressionMilestone());
+
+            service.deleteLesionPhoto(String.valueOf(PHOTO_ID));
+            verify(photoRepository).delete(any(LesionPhoto.class));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ phụ trách hai bệnh nhân vẫn không thể gắn ảnh của bệnh nhân A vào đợt của bệnh nhân B")
+        void assignedDoctor_cannotLinkCrossPatientAttachment() {
+            logIn("bac_si");
+            long doctorPersonId = 88L;
+            when(userAccountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(UserAccount.builder()
+                    .accountId(ACCOUNT_ID).person(Person.builder().personId(doctorPersonId).build()).build()));
+
+            Attachment attachment = Attachment.builder()
+                    .attachmentId(ATTACHMENT_ID).medicalRecordId(RECORD_ID)
+                    .url("http://files.test/a.jpg").storagePath("attachments/a.jpg").mediaType("IMAGE").build();
+            when(attachmentRepository.findById(ATTACHMENT_ID)).thenReturn(Optional.of(attachment));
+            when(recordRepository.findById(RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PERSON_ID)
+                            .assignedDoctorId(doctorPersonId).build()));
+            when(recordRepository.findById(RECORD_ID + 1)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(RECORD_ID + 1).patientId(PERSON_ID + 1)
+                            .assignedDoctorId(doctorPersonId).build()));
+            when(episodeRepository.findById(EPISODE_ID)).thenReturn(Optional.of(
+                    SkinLesionEpisode.builder().skinLesionEpisodeId(EPISODE_ID).patientId(PERSON_ID + 1)
+                            .chronicMedicalRecordId(RECORD_ID + 1).build()));
+
+            assertEquals(ErrorCode.INVALID_PARAMETER_VALUE,
+                    codeOf(() -> service.createLesionPhoto(CreateLesionPhotoRequest.builder()
+                            .attachmentId(String.valueOf(ATTACHMENT_ID))
+                            .episodeId(String.valueOf(EPISODE_ID))
+                            .photographedAt(NOW.minusDays(1))
+                            .build())));
+            verify(photoRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ không phụ trách bị từ chối với DOCTOR_NOT_ASSIGNED")
+        void unassignedDoctor_rejected() {
+            logIn("bac_si");
+            long doctorPersonId = 88L;
+            when(userAccountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(UserAccount.builder()
+                    .accountId(ACCOUNT_ID).person(Person.builder().personId(doctorPersonId).build()).build()));
+
+            givenPhoto();
+            when(episodeRepository.findById(EPISODE_ID)).thenReturn(Optional.of(
+                    SkinLesionEpisode.builder().skinLesionEpisodeId(EPISODE_ID).patientId(PERSON_ID)
+                            .chronicMedicalRecordId(RECORD_ID).build()));
+            when(recordRepository.findById(RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PERSON_ID)
+                            .assignedDoctorId(doctorPersonId + 1).build()));
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    codeOf(() -> service.editLesionPhoto(String.valueOf(PHOTO_ID),
+                            UpdateLesionPhotoRequest.builder().progressionMilestone("peak").build())));
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    codeOf(() -> service.deleteLesionPhoto(String.valueOf(PHOTO_ID))));
         }
     }
 }

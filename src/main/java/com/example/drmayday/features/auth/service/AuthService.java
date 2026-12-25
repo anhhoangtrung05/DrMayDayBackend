@@ -81,7 +81,8 @@ public class AuthService {
             throw new AppException(ErrorCode.PASSWORD_INCORRECT);
         }
 
-        return issueTokens(account);
+        long sessionVersion = jwtTokenProvider.rotateUserTokenVersion(account.getAccountId());
+        return issueTokens(account, sessionVersion);
     }
 
     /**
@@ -92,18 +93,19 @@ public class AuthService {
     public LoginResponse refreshToken(RefreshTokenRequest request) {
         RefreshTokenSession session = refreshTokenService.consume(request.refreshToken())
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
-        // A password change or reset bumps the version, revoking refresh tokens issued before it.
-        if (session.tokenVersion() < jwtTokenProvider.getCurrentTokenVersion(session.userId())) {
+        // A newer login, password change, or reset rotates the version, revoking earlier refresh tokens.
+        long currentVersion = jwtTokenProvider.getCurrentTokenVersion(session.userId());
+        if (session.tokenVersion() != currentVersion) {
             throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
         UserAccount account = userAccountRepository.findById(session.userId())
                 .filter(found -> Boolean.TRUE.equals(found.getActive()))
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
-        return issueTokens(account);
+        return issueTokens(account, currentVersion);
     }
 
-    /** Issues an access token and a refresh token; role and profile data are re-read from the account. */
-    private LoginResponse issueTokens(UserAccount account) {
+    /** Issues an access token and a refresh token bound to the given session version; profile data is re-read from the account. */
+    private LoginResponse issueTokens(UserAccount account, long tokenVersion) {
         String phoneNumber = account.getPerson().getPhoneNumber();
         String roleName = account.getRole().getName();
         String token = jwtTokenProvider.generateToken(
@@ -111,7 +113,8 @@ public class AuthService {
                 account.getPerson().getPersonId(),
                 account.getUsername(),
                 phoneNumber,
-                roleName
+                roleName,
+                tokenVersion
         );
         LoginResponse.UserInfo userInfo = new LoginResponse.UserInfo(
                 account.getAccountId(),
@@ -123,8 +126,7 @@ public class AuthService {
                 roleName,
                 account.getActive()
         );
-        String refreshToken = refreshTokenService.issue(
-                account.getAccountId(), jwtTokenProvider.getCurrentTokenVersion(account.getAccountId()));
+        String refreshToken = refreshTokenService.issue(account.getAccountId(), tokenVersion);
         return new LoginResponse(
                 token,
                 "Bearer",

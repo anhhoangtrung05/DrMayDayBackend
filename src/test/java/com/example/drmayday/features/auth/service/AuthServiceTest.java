@@ -120,11 +120,11 @@ class AuthServiceTest {
             UserAccount account = account(true);
             when(userAccountRepository.findByPerson_PhoneNumber(PHONE)).thenReturn(Optional.of(account));
             when(passwordEncoder.matches("correct-password", OLD_PASSWORD_HASH)).thenReturn(true);
-            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin"))
+            when(jwtTokenProvider.rotateUserTokenVersion(42L)).thenReturn(4L);
+            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin", 4L))
                     .thenReturn("signed-token");
             when(jwtTokenProvider.getAccessTokenExpirationSeconds()).thenReturn(3600L);
-            when(jwtTokenProvider.getCurrentTokenVersion(42L)).thenReturn(3L);
-            when(refreshTokenService.issue(42L, 3L)).thenReturn("refresh-token-1");
+            when(refreshTokenService.issue(42L, 4L)).thenReturn("refresh-token-1");
             when(refreshTokenService.getExpirationSeconds()).thenReturn(604800L);
 
             LoginResponse response = authService.login(new LoginRequest(
@@ -145,7 +145,9 @@ class AuthServiceTest {
             assertEquals(true, response.user().active());
             verify(userAccountRepository).findByUsername(PHONE);
             verify(userAccountRepository).findByPerson_PhoneNumber(PHONE);
-            verify(jwtTokenProvider).generateToken(42L, 9L, "test-user", PHONE, "admin");
+            verify(jwtTokenProvider).rotateUserTokenVersion(42L);
+            verify(jwtTokenProvider).generateToken(42L, 9L, "test-user", PHONE, "admin", 4L);
+            verify(refreshTokenService).issue(42L, 4L);
         }
 
         @Test
@@ -154,7 +156,8 @@ class AuthServiceTest {
             UserAccount account = account(true);
             when(userAccountRepository.findByUsername("test-user")).thenReturn(Optional.of(account));
             when(passwordEncoder.matches("correct-password", OLD_PASSWORD_HASH)).thenReturn(true);
-            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin"))
+            when(jwtTokenProvider.rotateUserTokenVersion(42L)).thenReturn(1L);
+            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin", 1L))
                     .thenReturn("signed-token");
             when(jwtTokenProvider.getAccessTokenExpirationSeconds()).thenReturn(3600L);
 
@@ -162,6 +165,7 @@ class AuthServiceTest {
 
             assertEquals("signed-token", response.accessToken());
             verify(userAccountRepository, never()).findByPerson_PhoneNumber(anyString());
+            verify(jwtTokenProvider).rotateUserTokenVersion(42L);
         }
 
         @Test
@@ -175,8 +179,9 @@ class AuthServiceTest {
             );
 
             verify(passwordEncoder, never()).matches(anyString(), anyString());
+            verify(jwtTokenProvider, never()).rotateUserTokenVersion(anyLong());
             verify(jwtTokenProvider, never()).generateToken(
-                    any(Long.class), any(Long.class), anyString(), anyString(), anyString());
+                    any(Long.class), any(Long.class), anyString(), anyString(), anyString(), anyLong());
         }
 
         @Test
@@ -190,8 +195,9 @@ class AuthServiceTest {
             );
 
             verify(passwordEncoder, never()).matches(anyString(), anyString());
+            verify(jwtTokenProvider, never()).rotateUserTokenVersion(anyLong());
             verify(jwtTokenProvider, never()).generateToken(
-                    any(Long.class), any(Long.class), anyString(), anyString(), anyString());
+                    any(Long.class), any(Long.class), anyString(), anyString(), anyString(), anyLong());
         }
 
         @Test
@@ -205,8 +211,9 @@ class AuthServiceTest {
                     () -> authService.login(new LoginRequest(PHONE, "wrong-password"))
             );
 
+            verify(jwtTokenProvider, never()).rotateUserTokenVersion(anyLong());
             verify(jwtTokenProvider, never()).generateToken(
-                    any(Long.class), any(Long.class), anyString(), anyString(), anyString());
+                    any(Long.class), any(Long.class), anyString(), anyString(), anyString(), anyLong());
         }
 
         @Test
@@ -221,8 +228,9 @@ class AuthServiceTest {
             );
 
             verify(passwordEncoder, never()).matches(anyString(), anyString());
+            verify(jwtTokenProvider, never()).rotateUserTokenVersion(anyLong());
             verify(jwtTokenProvider, never()).generateToken(
-                    any(Long.class), any(Long.class), anyString(), anyString(), anyString());
+                    any(Long.class), any(Long.class), anyString(), anyString(), anyString(), anyLong());
         }
 
         @Test
@@ -265,7 +273,8 @@ class AuthServiceTest {
             IllegalStateException failure = new IllegalStateException("token provider unavailable");
             when(userAccountRepository.findByPerson_PhoneNumber(PHONE)).thenReturn(Optional.of(account(true)));
             when(passwordEncoder.matches("password", OLD_PASSWORD_HASH)).thenReturn(true);
-            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin")).thenThrow(failure);
+            when(jwtTokenProvider.rotateUserTokenVersion(42L)).thenReturn(2L);
+            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin", 2L)).thenThrow(failure);
 
             IllegalStateException thrown = assertThrows(
                     IllegalStateException.class,
@@ -346,7 +355,7 @@ class AuthServiceTest {
             when(refreshTokenService.consume("refresh-token-1")).thenReturn(Optional.of(new RefreshTokenSession(42L, 3L)));
             when(jwtTokenProvider.getCurrentTokenVersion(42L)).thenReturn(3L);
             when(userAccountRepository.findById(42L)).thenReturn(Optional.of(account(true)));
-            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin")).thenReturn("new-access-token");
+            when(jwtTokenProvider.generateToken(42L, 9L, "test-user", PHONE, "admin", 3L)).thenReturn("new-access-token");
             when(jwtTokenProvider.getAccessTokenExpirationSeconds()).thenReturn(3600L);
             when(refreshTokenService.issue(42L, 3L)).thenReturn("refresh-token-2");
             when(refreshTokenService.getExpirationSeconds()).thenReturn(604800L);
@@ -357,6 +366,7 @@ class AuthServiceTest {
             assertEquals("refresh-token-2", response.refreshToken());
             assertEquals(604800L, response.refreshExpiresIn());
             assertEquals("admin", response.user().roleName());
+            verify(jwtTokenProvider, never()).rotateUserTokenVersion(anyLong());
         }
 
         @Test
@@ -370,7 +380,7 @@ class AuthServiceTest {
         }
 
         @Test
-        @DisplayName("[Unhappy Path] Refresh token issued before a password change is rejected")
+        @DisplayName("[Unhappy Path] Refresh token with mismatched version is rejected")
         void refreshToken_outdated_version_rejected() {
             when(refreshTokenService.consume("refresh-token-1")).thenReturn(Optional.of(new RefreshTokenSession(42L, 1L)));
             when(jwtTokenProvider.getCurrentTokenVersion(42L)).thenReturn(2L);
@@ -379,6 +389,10 @@ class AuthServiceTest {
                     () -> authService.refreshToken(new RefreshTokenRequest("refresh-token-1")));
             verify(userAccountRepository, never()).findById(any());
             verify(refreshTokenService, never()).issue(any(), anyLong());
+
+            when(refreshTokenService.consume("refresh-token-future")).thenReturn(Optional.of(new RefreshTokenSession(42L, 5L)));
+            assertAppException(ErrorCode.REFRESH_TOKEN_INVALID,
+                    () -> authService.refreshToken(new RefreshTokenRequest("refresh-token-future")));
         }
 
         @Test

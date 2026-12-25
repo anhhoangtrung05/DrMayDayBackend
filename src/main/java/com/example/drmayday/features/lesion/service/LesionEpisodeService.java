@@ -38,22 +38,25 @@ public class LesionEpisodeService {
     private final LesionLocationRepository lesionLocationRepository;
     private final LesionPhotoRepository lesionPhotoRepository;
     private final UserAccountRepository userAccountRepository;
+    private final LesionOwnerCheck lesionOwnerCheck;
 
     public LesionEpisodeService(SkinLesionEpisodeRepository skinLesionEpisodeRepository,
                                     MedicalRecordRepository medicalRecordRepository,
                                     PatientRepository patientRepository,
                                     LesionLocationRepository lesionLocationRepository,
                                     LesionPhotoRepository lesionPhotoRepository,
-                                    UserAccountRepository userAccountRepository) {
+                                    UserAccountRepository userAccountRepository,
+                                    LesionOwnerCheck lesionOwnerCheck) {
         this.skinLesionEpisodeRepository = skinLesionEpisodeRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.patientRepository = patientRepository;
         this.lesionLocationRepository = lesionLocationRepository;
         this.lesionPhotoRepository = lesionPhotoRepository;
         this.userAccountRepository = userAccountRepository;
+        this.lesionOwnerCheck = lesionOwnerCheck;
     }
 
-    /** LESION_CREATE_LESION_EPISODE - Creates an episode using the authenticated person's identity. */
+    /** LESION_CREATE_LESION_EPISODE - Creates an episode for the authenticated patient or a record's assigned doctor. */
     @Transactional
     public LesionEpisodeResponse createLesionEpisode(CreateLesionEpisodeRequest req) {
         if (req == null || req.getTenDotTonThuongDa() == null || req.getTenDotTonThuongDa().isBlank()) {
@@ -62,31 +65,48 @@ public class LesionEpisodeService {
         }
         String episodeName = validateMaxLength(req.getTenDotTonThuongDa().trim(), MAX_VARCHAR_255, "lesion_episode_name");
 
-        Long callerPatientId = resolveCallerPatientId();
-
+        Long targetPatientId;
         Long hoSoManId = null;
-        if (req.getHoSoManId() != null && !req.getHoSoManId().isBlank()) {
+        if (lesionOwnerCheck.isDoctor()) {
             Long parsedRecordId = parsePositiveId(req.getHoSoManId(), "chronic_record_id");
-
             MedicalRecord record = medicalRecordRepository.findById(parsedRecordId)
                     .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                             "Không tìm thấy hồ sơ bệnh án: " + parsedRecordId));
 
-            // Check ownership before record type to avoid leaking other patients' record types
-            if (!record.getPatientId().equals(callerPatientId)) {
-                throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
-                        "Không thể liên kết với hồ sơ của người dùng khác");
-            }
+            // Check assignment before record type to avoid leaking unassigned record types
+            lesionOwnerCheck.assertCanEditRecord(record);
             if (!"MAN".equalsIgnoreCase(record.getMedicalRecordType())) {
                 throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE,
                         "Hồ sơ bệnh án phải là loại MẠN");
             }
+            targetPatientId = record.getPatientId();
             hoSoManId = parsedRecordId;
+        } else {
+            targetPatientId = resolveCallerPatientId();
+
+            if (req.getHoSoManId() != null && !req.getHoSoManId().isBlank()) {
+                Long parsedRecordId = parsePositiveId(req.getHoSoManId(), "chronic_record_id");
+
+                MedicalRecord record = medicalRecordRepository.findById(parsedRecordId)
+                        .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
+                                "Không tìm thấy hồ sơ bệnh án: " + parsedRecordId));
+
+                // Check ownership before record type to avoid leaking other patients' record types
+                if (!record.getPatientId().equals(targetPatientId)) {
+                    throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
+                            "Không thể liên kết với hồ sơ của người dùng khác");
+                }
+                if (!"MAN".equalsIgnoreCase(record.getMedicalRecordType())) {
+                    throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE,
+                            "Hồ sơ bệnh án phải là loại MẠN");
+                }
+                hoSoManId = parsedRecordId;
+            }
         }
 
-        if (!patientRepository.existsById(callerPatientId)) {
+        if (!patientRepository.existsById(targetPatientId)) {
             throw new AppException(ErrorCode.USER_ACCOUNT_NOT_FOUND,
-                    "Không tìm thấy hồ sơ bệnh nhân: " + callerPatientId);
+                    "Không tìm thấy hồ sơ bệnh nhân: " + targetPatientId);
         }
 
         OnsetContextPair resolvedContext = resolveOnsetContext(
@@ -101,7 +121,7 @@ public class LesionEpisodeService {
 
         OffsetDateTime now = OffsetDateTime.now();
         SkinLesionEpisode episode = SkinLesionEpisode.builder()
-                .patientId(callerPatientId)
+                .patientId(targetPatientId)
                 .chronicMedicalRecordId(hoSoManId)
                 .episodeName(episodeName)
                 .onsetAt(req.getThoiDiemXuatHien())
@@ -168,7 +188,7 @@ public class LesionEpisodeService {
         return mapToResponse(episode);
     }
 
-    /** LESION_EDIT_LESION_EPISODE - Updates provided episode fields for the owning patient. */
+    /** LESION_EDIT_LESION_EPISODE - Updates provided episode fields for the owning patient or assigned doctor. */
     @Transactional
     public LesionEpisodeResponse editLesionEpisode(String idStr, UpdateLesionEpisodeRequest req) {
         Long episodeId = parsePositiveId(idStr, "episode_id");
@@ -176,11 +196,7 @@ public class LesionEpisodeService {
                 .orElseThrow(() -> new AppException(ErrorCode.LESION_EPISODE_NOT_FOUND,
                         "Không tìm thấy đợt tổn thương da: " + episodeId));
 
-        Long callerPatientId = resolveCallerPatientId();
-        if (!episode.getPatientId().equals(callerPatientId)) {
-            throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
-                    "Không thể chỉnh sửa đợt tổn thương của người dùng khác");
-        }
+        lesionOwnerCheck.assertCanEditEpisode(episode);
 
         if (req == null) {
             return mapToResponse(episode);
@@ -244,11 +260,7 @@ public class LesionEpisodeService {
                 .orElseThrow(() -> new AppException(ErrorCode.LESION_EPISODE_NOT_FOUND,
                         "Không tìm thấy đợt tổn thương da: " + episodeId));
 
-        Long callerPatientId = resolveCallerPatientId();
-        if (!episode.getPatientId().equals(callerPatientId)) {
-            throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
-                    "Không thể xóa đợt tổn thương của người dùng khác");
-        }
+        lesionOwnerCheck.assertCanEditEpisode(episode);
 
         boolean hasLocations = lesionLocationRepository.existsBySkinLesionEpisodeId(episodeId);
         boolean hasPhotos = lesionPhotoRepository.existsBySkinLesionEpisodeId(episodeId);
