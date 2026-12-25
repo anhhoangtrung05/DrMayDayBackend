@@ -1,5 +1,6 @@
 package com.example.drmayday.features.stimulation.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.stimulation.dto.CreateStimulationTestResultsRequest;
 import com.example.drmayday.features.stimulation.dto.StimulationTestResultResponse;
 import com.example.drmayday.features.stimulation.dto.StimulationTestSessionDetailResponse;
@@ -55,13 +56,14 @@ public class StimulationTestService {
     private final ProvocationTestSessionRepository sessionRepository;
     private final ProvocationTestResultRepository resultRepository;
     private final UserAccountRepository userAccountRepository;
+    private final MedicalRecordWriteGuard writeGuard;
 
     /** STIM_TEST_SESSION_UPSERT - Creates or updates discontinuation details for a chronic exam. */
     @Transactional
     public StimulationTestSessionResponse upsertSession(Long recordId, Long examId,
                                                          UpsertStimulationTestSessionRequest request) {
         MedicalVisit visit = validateChronicVisit(recordId, examId);
-        checkStaffAccess(visit);
+        checkWriteAccess(visit);
 
         if (request == null) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER);
@@ -124,7 +126,7 @@ public class StimulationTestService {
     public List<StimulationTestResultResponse> createResultsBulk(
             Long recordId, Long examId, CreateStimulationTestResultsRequest request) {
         MedicalVisit visit = validateChronicVisit(recordId, examId);
-        checkStaffAccess(visit);
+        checkWriteAccess(visit);
 
         ProvocationTestSession session = sessionRepository.findByMedicalVisitId(examId)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
@@ -160,7 +162,7 @@ public class StimulationTestService {
         MedicalVisit sessionVisit = medicalVisitRepository.findById(session.getMedicalVisitId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         MedicalVisit visit = validateChronicVisit(sessionVisit.getMedicalRecordId(), session.getMedicalVisitId());
-        checkStaffAccess(visit);
+        checkWriteAccess(visit);
 
         if (request == null || !request.hasUpdates()) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER,
@@ -184,7 +186,7 @@ public class StimulationTestService {
         MedicalVisit visit = medicalVisitRepository.findById(session.getMedicalVisitId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         validateChronicVisit(visit.getMedicalRecordId(), session.getMedicalVisitId());
-        checkStaffAccess(visit);
+        checkWriteAccess(visit);
 
         resultRepository.delete(existing);
         resultRepository.flush();
@@ -211,12 +213,8 @@ public class StimulationTestService {
     }
 
     private void checkReadAccess(MedicalVisit visit) {
-        if (SecurityUtils.hasRole("ADMIN")
-                || SecurityUtils.hasRole("BAC_SI")
-                || SecurityUtils.hasRole("DOCTOR")
-                || SecurityUtils.hasRole("DIEU_DUONG")
-                || SecurityUtils.hasRole("NURSE")) {
-            checkStaffAccess(visit);
+        if (isStaff()) {
+            checkStaffReadAccess(visit);
             return;
         }
         if (!SecurityUtils.hasRole("PATIENT") && !SecurityUtils.hasRole("BENH_NHAN")) {
@@ -233,22 +231,35 @@ public class StimulationTestService {
         }
     }
 
-    private void checkStaffAccess(MedicalVisit visit) {
-        if (SecurityUtils.hasRole("ADMIN")
+    private void checkWriteAccess(MedicalVisit visit) {
+        if (!isStaff()) {
+            throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA);
+        }
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
+    }
+
+    /** A doctor reads the session when they held the exam or are in charge of the record. */
+    private void checkStaffReadAccess(MedicalVisit visit) {
+        if (!SecurityUtils.hasRole("BAC_SI") && !SecurityUtils.hasRole("DOCTOR")) {
+            return;
+        }
+        Long doctorId = userAccountRepository.findById(SecurityUtils.getCurrentUserId())
+                .map(account -> account.getPerson() != null ? account.getPerson().getPersonId() : null)
+                .orElseThrow(() -> new AppException(ErrorCode.DOCTOR_NOT_ASSIGNED));
+        if (doctorId.equals(visit.getPhysicianId())) {
+            return;
+        }
+        medicalRecordRepository.findById(visit.getMedicalRecordId())
+                .filter(record -> doctorId.equals(record.getAssignedDoctorId()))
+                .orElseThrow(() -> new AppException(ErrorCode.DOCTOR_NOT_ASSIGNED));
+    }
+
+    private static boolean isStaff() {
+        return SecurityUtils.hasRole("ADMIN")
+                || SecurityUtils.hasRole("BAC_SI")
+                || SecurityUtils.hasRole("DOCTOR")
                 || SecurityUtils.hasRole("DIEU_DUONG")
-                || SecurityUtils.hasRole("NURSE")) {
-            return;
-        }
-        if (SecurityUtils.hasRole("BAC_SI") || SecurityUtils.hasRole("DOCTOR")) {
-            UserAccount account = userAccountRepository.findById(SecurityUtils.getCurrentUserId())
-                    .orElseThrow(() -> new AppException(ErrorCode.DOCTOR_NOT_ASSIGNED));
-            if (account.getPerson() == null
-                    || !Objects.equals(visit.getPhysicianId(), account.getPerson().getPersonId())) {
-                throw new AppException(ErrorCode.DOCTOR_NOT_ASSIGNED);
-            }
-            return;
-        }
-        throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA);
+                || SecurityUtils.hasRole("NURSE");
     }
 
     private void validateDiscontinuationPair(Boolean discontinued, Integer days, String label) {

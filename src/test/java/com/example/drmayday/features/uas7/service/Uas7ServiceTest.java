@@ -1,5 +1,6 @@
 package com.example.drmayday.features.uas7.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
@@ -74,6 +75,7 @@ class Uas7ServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private Uas7Service service;

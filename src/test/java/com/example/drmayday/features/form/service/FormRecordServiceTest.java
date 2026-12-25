@@ -1,4 +1,5 @@
 package com.example.drmayday.features.form.service;
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.form.service.FormAnswerWriter.ResolvedAnswer;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
@@ -66,6 +67,7 @@ class FormRecordServiceTest {
     @Mock FormAnswerRepository answerRepository;
     @Mock MedicalRecordCreationService creationService;
     @Mock FormAnswerWriter answerWriter;
+    @Mock private MedicalRecordWriteGuard writeGuard;
     @InjectMocks FormRecordService service;
 
     @AfterEach

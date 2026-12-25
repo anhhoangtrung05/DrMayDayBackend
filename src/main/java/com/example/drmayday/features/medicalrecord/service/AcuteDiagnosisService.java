@@ -23,11 +23,14 @@ public class AcuteDiagnosisService {
 
     private final MedicalRecordRepository medicalRecordRepo;
     private final AcuteUrticariaRecordRepository acuteRepo;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public AcuteDiagnosisService(MedicalRecordRepository medicalRecordRepo,
-                                      AcuteUrticariaRecordRepository acuteRepo) {
+                                      AcuteUrticariaRecordRepository acuteRepo,
+                                      MedicalRecordWriteGuard writeGuard) {
         this.medicalRecordRepo = medicalRecordRepo;
         this.acuteRepo = acuteRepo;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_UPSERT_ACUTE_DIAGNOSIS - Creates or updates CAP-level clinical information, including diagnosis, suspected factors, and relevant history; applies only to CAP records. */
@@ -35,6 +38,7 @@ public class AcuteDiagnosisService {
     public AcuteDiagnosisResponse upsertAcuteDiagnosis(UpsertAcuteDiagnosisRequest req) {
         MedicalRecord record = medicalRecordRepo.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
 
         if (!"CAP".equals(record.getMedicalRecordType())) {
             throw new AppException(ErrorCode.RECORD_TYPE_MISMATCH, "Hồ sơ bệnh án không phải hồ sơ bệnh án cấp tính");

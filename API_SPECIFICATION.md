@@ -6,6 +6,13 @@ Phạm vi: 168 ánh xạ API hiện được khai báo trong các controller và
 
 Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số), `message` và `data` (bị lược bỏ khi null). Thành công dùng mã `1000`; danh sách rỗng vẫn trả HTTP 200 với danh sách rỗng. Phản hồi lỗi không công khai `ErrorCode` nội bộ hoặc chi tiết ngoại lệ. Các tuyến API yêu cầu xác thực còn áp dụng kiểm tra quyền sở hữu dữ liệu và vai trò nghiệp vụ ở service khi được triển khai.
 
+**Quyền ghi bệnh án của bác sĩ:** chỉ bác sĩ phụ trách (`hosobenhan.ma_bac_si_phu_trach`) được sửa, xoá bệnh án và tạo, sửa, xoá mọi dữ liệu thuộc bệnh án: tiền sử, bối cảnh dị ứng, đợt bệnh trước, tình trạng nhiễm trùng, chẩn đoán, phiên khám, triệu chứng, sinh hiệu, chi tiết tổn thương/sẩn phù, đánh giá hoạt động bệnh, PROMs, cận lâm sàng, đơn thuốc, chỉ dẫn ngừng thuốc, câu trả lời mẫu phiếu và ảnh, tệp đính kèm, test kích thích (CIndU), điểm UAS7 hằng ngày. Bác sĩ khác nhận HTTP 403, mã `1003`.
+
+- Bác sĩ tạo bệnh án là bác sĩ phụ trách.
+- Bệnh án chưa có bác sĩ phụ trách (do bệnh nhân hoặc quản trị viên tạo): bác sĩ đầu tiên ghi thành công trở thành bác sĩ phụ trách.
+- Tài khoản bác sĩ phải có hồ sơ nhân viên, nếu không nhận HTTP 404.
+- Quản trị viên, điều dưỡng, bệnh nhân và các API đọc giữ quy tắc riêng của từng endpoint. Riêng phiên test kích thích: bác sĩ khám hoặc bác sĩ phụ trách đọc được.
+
 ### 1. Xác thực người dùng
 
 #### `AUTH_LOGIN`

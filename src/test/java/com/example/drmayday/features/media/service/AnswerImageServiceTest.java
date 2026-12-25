@@ -1,5 +1,6 @@
 package com.example.drmayday.features.media.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
@@ -59,6 +60,7 @@ class AnswerImageServiceTest {
     @Mock private AttachmentRepository attachmentRepository;
     @Mock private UserAccountRepository userAccountRepository;
     @Mock private StorageService storageService;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private AnswerImageService service;

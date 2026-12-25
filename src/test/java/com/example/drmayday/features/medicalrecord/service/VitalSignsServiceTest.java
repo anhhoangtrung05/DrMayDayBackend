@@ -41,6 +41,7 @@ class VitalSignsServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @Mock
     private com.example.drmayday.repository.PersonRepository personRepository;

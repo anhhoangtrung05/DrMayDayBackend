@@ -38,6 +38,7 @@ class ExamServiceTest {
     @Mock private ExamFindingsService examFindingsService;
     @Mock private AcuteVisitRepository acuteVisitRepository;
     @Mock private ChronicVisitRepository chronicVisitRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @InjectMocks private ExamService examService;
 

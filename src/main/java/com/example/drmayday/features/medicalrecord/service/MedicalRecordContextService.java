@@ -24,22 +24,25 @@ public class MedicalRecordContextService {
     private final AllergyOnsetContextRepository allergyRepository;
     private final PreviousDiseaseEpisodeRepository previousEpisodesRepository;
     private final InfectionStatusRepository infectionRepository;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public MedicalRecordContextService(
             MedicalRecordRepository medicalRecordRepository,
             AllergyOnsetContextRepository allergyRepository,
             PreviousDiseaseEpisodeRepository previousEpisodesRepository,
-            InfectionStatusRepository infectionRepository) {
+            InfectionStatusRepository infectionRepository,
+            MedicalRecordWriteGuard writeGuard) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.allergyRepository = allergyRepository;
         this.previousEpisodesRepository = previousEpisodesRepository;
         this.infectionRepository = infectionRepository;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_UPSERT_ALLERGY_CONTEXT - Creates or updates suspected allergy triggers, exposure-to-onset interval, and prior reaction history for a medical record. */
     @Transactional
     public AllergyContextResponse upsertAllergyContext(UpsertAllergyContextRequest req) {
-        MedicalRecord record = requireRecord(req.getRecordId());
+        MedicalRecord record = requireWritableRecord(req.getRecordId());
         AllergyOnsetContext context = allergyRepository.findByMedicalRecordId(record.getMedicalRecordId())
                 .orElseGet(() -> AllergyOnsetContext.builder().medicalRecordId(record.getMedicalRecordId()).build());
 
@@ -78,7 +81,7 @@ public class MedicalRecordContextService {
     /** MEDICAL_RECORDS_UPSERT_PREVIOUS_EPISODES - Creates or updates prior chronic-urticaria episode history, including onset age, episode count, course, manifestations, and emergency or inpatient care. */
     @Transactional
     public PreviousEpisodesResponse upsertPreviousEpisodes(UpsertPreviousEpisodesRequest req) {
-        MedicalRecord record = requireRecord(req.getRecordId());
+        MedicalRecord record = requireWritableRecord(req.getRecordId());
         requireType(record, "MAN");
         validateNonNegative(req.getAgeAtOnset(), "age_at_onset");
         validateNonNegative(req.getPreviousEpisodeCount(), "previous_episode_count");
@@ -119,7 +122,7 @@ public class MedicalRecordContextService {
     /** MEDICAL_RECORDS_UPSERT_INFECTION_STATUS - Creates or updates related infection symptoms, affected systems, and timing for an acute-urticaria medical record. */
     @Transactional
     public InfectionStatusResponse upsertInfectionStatus(UpsertInfectionStatusRequest req) {
-        MedicalRecord record = requireRecord(req.getRecordId());
+        MedicalRecord record = requireWritableRecord(req.getRecordId());
         requireType(record, "CAP");
         validateNonNegative(req.getRespiratorySymptomDuration(), "respiratory_symptom_duration");
         validateNonNegative(req.getRespiratorySymptomInterval(), "respiratory_symptom_interval");
@@ -155,12 +158,14 @@ public class MedicalRecordContextService {
         return InfectionStatusResponse.from(infectionRepository.saveAndFlush(status));
     }
 
-    private MedicalRecord requireRecord(Long recordId) {
+    private MedicalRecord requireWritableRecord(Long recordId) {
         if (recordId == null) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER, "record_id is required");
         }
-        return medicalRecordRepository.findById(recordId)
+        MedicalRecord record = medicalRecordRepository.findById(recordId)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
+        return record;
     }
 
     private void requireType(MedicalRecord record, String expected) {

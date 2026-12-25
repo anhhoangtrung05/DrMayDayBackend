@@ -1,5 +1,6 @@
 package com.example.drmayday.features.lab.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
@@ -54,6 +55,7 @@ class LabResultServiceImplTest {
     @Mock private ClinicalTestResultRepository clinicalTestResultRepository;
     @Mock private AcuteClinicalTestResultRepository acuteRepository;
     @Mock private ChronicClinicalTestResultRepository chronicRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks private LabResultService service;

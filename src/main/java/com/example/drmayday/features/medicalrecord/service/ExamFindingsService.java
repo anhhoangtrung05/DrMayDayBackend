@@ -22,13 +22,16 @@ public class ExamFindingsService {
     private final MedicalVisitRepository medicalVisitRepository;
     private final AcuteVisitRepository acuteVisitRepository;
     private final ChronicVisitRepository chronicVisitRepository;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public ExamFindingsService(MedicalVisitRepository medicalVisitRepository,
                                   AcuteVisitRepository acuteVisitRepository,
-                                  ChronicVisitRepository chronicVisitRepository) {
+                                  ChronicVisitRepository chronicVisitRepository,
+                                  MedicalRecordWriteGuard writeGuard) {
         this.medicalVisitRepository = medicalVisitRepository;
         this.acuteVisitRepository = acuteVisitRepository;
         this.chronicVisitRepository = chronicVisitRepository;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_GET_EXAM_DETAILS - Retrieves CAP-specific clinical findings associated with the requested exam. */
@@ -114,6 +117,7 @@ public class ExamFindingsService {
 
         MedicalVisit visit = medicalVisitRepository.findById(examIdLong)
                 .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND, "Không tìm thấy phiên khám: " + examIdLong));
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
 
         if (!"CAP".equalsIgnoreCase(visit.getMedicalRecordType())) {
             throw new AppException(ErrorCode.RECORD_TYPE_MISMATCH, "Phiên khám không phải là phiên khám cấp tính");
@@ -208,6 +212,7 @@ public class ExamFindingsService {
 
         MedicalVisit visit = medicalVisitRepository.findById(examIdLong)
                 .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND, "Không tìm thấy phiên khám: " + examIdLong));
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
 
         if (!"MAN".equalsIgnoreCase(visit.getMedicalRecordType())) {
             throw new AppException(ErrorCode.RECORD_TYPE_MISMATCH, "Phiên khám không phải là phiên khám mạn tính");

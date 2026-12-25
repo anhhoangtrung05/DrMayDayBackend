@@ -38,6 +38,7 @@ class ExamFindingsServiceTest {
 
     @Mock
     private ChronicVisitRepository chronicVisitRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private ExamFindingsService examFindingsService;

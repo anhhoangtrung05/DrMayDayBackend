@@ -35,6 +35,7 @@ public class ExamService {
     private final AcuteVisitRepository acuteVisitRepository;
     private final ChronicVisitRepository chronicVisitRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public ExamService(MedicalVisitRepository visitRepository,
                            MedicalRecordRepository recordRepository,
@@ -43,7 +44,8 @@ public class ExamService {
                            ExamFindingsService examFindingsService,
                            AcuteVisitRepository acuteVisitRepository,
                            ChronicVisitRepository chronicVisitRepository,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher,
+                           MedicalRecordWriteGuard writeGuard) {
         this.visitRepository = visitRepository;
         this.recordRepository = recordRepository;
         this.employeeRepository = employeeRepository;
@@ -52,6 +54,7 @@ public class ExamService {
         this.acuteVisitRepository = acuteVisitRepository;
         this.chronicVisitRepository = chronicVisitRepository;
         this.eventPublisher = eventPublisher;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_CREATE_EXAM - Creates an exam under a medical record and initializes the matching empty CAP or MAN exam subtype. */
@@ -59,6 +62,7 @@ public class ExamService {
     public ExamResponse createExam(CreateExamRequest request) {
         MedicalRecord record = recordRepository.findById(request.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
         Long doctorId = SecurityUtils.getCurrentPersonId();
         if (!employeeRepository.existsById(doctorId)) {
             throw new AppException(ErrorCode.EMPLOYEE_PROFILE_NOT_FOUND);
@@ -186,6 +190,7 @@ public class ExamService {
     @Transactional
     public ExamResponse updateExam(Long examId, UpdateExamRequest request) {
         MedicalVisit visit = requireVisit(examId);
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
         validateClinic(request.getClinicId());
         LocalDate examDate = request.getExamDate() != null ? request.getExamDate() : visit.getVisitDate();
         LocalDate followUpDate = request.getFollowUpDate() != null ? request.getFollowUpDate() : visit.getFollowUpDate();

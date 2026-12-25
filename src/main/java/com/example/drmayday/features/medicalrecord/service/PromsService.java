@@ -35,6 +35,7 @@ public class PromsService {
     private final PromsResultRepository promsResultRepository;
     private final UserAccountRepository userAccountRepository;
     private final Clock clock;
+    private final MedicalRecordWriteGuard writeGuard;
 
     /**
      * CHRONIC_UPSERT_PROMS - Creates or updates UCT/AECT/ACT/DLQI/CU-Q2oL scores for a chronic exam.
@@ -48,6 +49,7 @@ public class PromsService {
         Long examId = ChronicExamSupport.requireValidExamId(req.getExamId());
         MedicalVisit visit = ChronicExamSupport.requireChronicVisit(
                 medicalVisitRepository, examId, MISMATCH_MESSAGE);
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
 
         Short uct = ChronicExamSupport.validateRange(req.getUctScore(), 0, 16, "uct_score");
         Short aect = ChronicExamSupport.validateRange(req.getAectScore(), 0, 16, "aect_score");

@@ -57,6 +57,7 @@ class PromsServiceTest {
     private PromsResultRepository promsResultRepository;
     @Mock
     private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     private PromsService service;
 
@@ -68,7 +69,7 @@ class PromsServiceTest {
                 chronicVisitRepository,
                 promsResultRepository,
                 userAccountRepository,
-                FIXED_CLOCK);
+                FIXED_CLOCK, writeGuard);
         authenticate(UserPrincipal.create(100L, 10L, "0900000010", "bac_si"));
     }
 

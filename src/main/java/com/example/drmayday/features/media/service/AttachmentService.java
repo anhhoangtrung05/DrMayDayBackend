@@ -1,5 +1,6 @@
 package com.example.drmayday.features.media.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.media.dto.AttachmentResponse;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
@@ -30,17 +31,20 @@ public class AttachmentService {
     private final LesionPhotoRepository lesionPhotoRepository;
     private final UserAccountRepository userAccountRepository;
     private final StorageService storageService;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public AttachmentService(AttachmentRepository attachmentRepository,
                                  MedicalRecordRepository medicalRecordRepository,
                                  LesionPhotoRepository lesionPhotoRepository,
                                  UserAccountRepository userAccountRepository,
-                                 StorageService storageService) {
+                                 StorageService storageService,
+                                 MedicalRecordWriteGuard writeGuard) {
         this.attachmentRepository = attachmentRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.lesionPhotoRepository = lesionPhotoRepository;
         this.userAccountRepository = userAccountRepository;
         this.storageService = storageService;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDIA_CREATE_ATTACHMENT - Persists media metadata only after the object is stored successfully. */
@@ -65,6 +69,7 @@ public class AttachmentService {
 
         UserAccount callerAccount = resolveCallerAccount();
         checkRecordAccess(record, callerAccount);
+        writeGuard.requireWriteAccess(record);
 
         StorageService.StoredFile storedFile = storageService.store(file);
         OffsetDateTime now = OffsetDateTime.now();
@@ -127,6 +132,7 @@ public class AttachmentService {
 
         UserAccount callerAccount = resolveCallerAccount();
         checkRecordAccess(record, callerAccount);
+        writeGuard.requireWriteAccess(record);
 
         if (lesionPhotoRepository.existsByAttachmentId(attachmentId)) {
             throw new AppException(ErrorCode.ATTACHMENT_IN_USE,

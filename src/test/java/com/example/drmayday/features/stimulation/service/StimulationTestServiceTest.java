@@ -1,5 +1,6 @@
 package com.example.drmayday.features.stimulation.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
@@ -66,6 +67,7 @@ class StimulationTestServiceTest {
     @Mock private ProvocationTestSessionRepository sessionRepository;
     @Mock private ProvocationTestResultRepository resultRepository;
     @Mock private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private StimulationTestService stimulationService;

@@ -30,15 +30,18 @@ public class VitalSignsService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final VitalSignRepository vitalSignRepository;
     private final PersonRepository personRepository;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public VitalSignsService(MedicalVisitRepository medicalVisitRepository,
                                  MedicalRecordRepository medicalRecordRepository,
                                  VitalSignRepository vitalSignRepository,
-                                 PersonRepository personRepository) {
+                                 PersonRepository personRepository,
+                                 MedicalRecordWriteGuard writeGuard) {
         this.medicalVisitRepository = medicalVisitRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.vitalSignRepository = vitalSignRepository;
         this.personRepository = personRepository;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_ADD_VITAL_SIGNS - Adds an exam-linked measurement of vital signs and physical-organ findings for CAP monitoring or MAN examination. */
@@ -58,6 +61,7 @@ public class VitalSignsService {
         if (!medicalVisitRepository.existsById(examIdLong)) {
             throw new AppException(ErrorCode.EXAM_NOT_FOUND, "Phiên khám không tìm thấy: " + examIdLong);
         }
+        writeGuard.requireWriteAccessToExam(examIdLong);
 
         if (req.getMachLanPhut() != null && req.getMachLanPhut() <= 0) {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Mạch/phút phải là một giá trị dương");
