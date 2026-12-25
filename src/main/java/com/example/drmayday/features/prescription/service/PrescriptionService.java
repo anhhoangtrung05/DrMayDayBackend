@@ -1,5 +1,6 @@
 package com.example.drmayday.features.prescription.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.prescription.dto.CreatePrescriptionRequest;
 import com.example.drmayday.features.prescription.dto.PrescriptionResponse;
 import com.example.drmayday.features.prescription.dto.StopMedicationResponse;
@@ -64,6 +65,7 @@ public class PrescriptionService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final MedicalVisitRepository medicalVisitRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public PrescriptionService(PrescriptionRepository prescriptionRepository,
                                    PrescriptionItemRepository prescriptionItemRepository,
@@ -71,7 +73,8 @@ public class PrescriptionService {
                                    MedicationDiscontinuationRepository discontinuationRepository,
                                    MedicalRecordRepository medicalRecordRepository,
                                    MedicalVisitRepository medicalVisitRepository,
-                                   ApplicationEventPublisher eventPublisher) {
+                                   ApplicationEventPublisher eventPublisher,
+                                   MedicalRecordWriteGuard writeGuard) {
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionItemRepository = prescriptionItemRepository;
         this.medicationRepository = medicationRepository;
@@ -79,6 +82,7 @@ public class PrescriptionService {
         this.medicalRecordRepository = medicalRecordRepository;
         this.medicalVisitRepository = medicalVisitRepository;
         this.eventPublisher = eventPublisher;
+        this.writeGuard = writeGuard;
     }
 
     /** PRESCRIPTIONS_CREATE_PRESCRIPTIONS - Creates a prescription for an existing medical record and its medication items. */
@@ -92,6 +96,7 @@ public class PrescriptionService {
         MedicalRecord record = medicalRecordRepository.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                         "Không tìm thấy hồ sơ bệnh án " + req.getRecordId()));
+        writeGuard.requireWriteAccess(record);
         medicalVisitRepository.findById(req.getExamId())
                 .filter(visit -> req.getRecordId().equals(visit.getMedicalRecordId()))
                 .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND,
@@ -188,6 +193,7 @@ public class PrescriptionService {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER, "Thiếu tham số bắt buộc: prescription_id");
         }
         Prescription prescription = findPrescription(prescriptionId);
+        writeGuard.requireWriteAccess(prescription.getMedicalRecordId());
         if (req == null) {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER, "Thiếu nội dung cập nhật đơn thuốc");
         }
@@ -272,6 +278,7 @@ public class PrescriptionService {
         }
 
         Prescription prescription = findPrescription(req.getDonThuocId());
+        writeGuard.requireWriteAccess(prescription.getMedicalRecordId());
         validateStopInstructions(req.getInstructions());
 
         discontinuationRepository.deleteByPrescriptionId(prescription.getPrescriptionId());

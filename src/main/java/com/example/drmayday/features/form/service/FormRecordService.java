@@ -1,5 +1,6 @@
 package com.example.drmayday.features.form.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.form.dto.AnswerCountResponse;
 import com.example.drmayday.features.form.dto.AnswerResponse;
 import com.example.drmayday.features.form.dto.CreateFormRecordRequest;
@@ -45,6 +46,7 @@ public class FormRecordService {
     private final FormAnswerRepository answerRepository;
     private final MedicalRecordCreationService creationService;
     private final FormAnswerWriter answerWriter;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public FormRecordService(MedicalRecordRepository recordRepository,
                                  PatientRepository patientRepository,
@@ -53,7 +55,8 @@ public class FormRecordService {
                                  FormTemplateRepository templateRepository,
                                  FormAnswerRepository answerRepository,
                                  MedicalRecordCreationService creationService,
-                                 FormAnswerWriter answerWriter) {
+                                 FormAnswerWriter answerWriter,
+                                 MedicalRecordWriteGuard writeGuard) {
         this.recordRepository = recordRepository;
         this.patientRepository = patientRepository;
         this.employeeRepository = employeeRepository;
@@ -62,6 +65,7 @@ public class FormRecordService {
         this.answerRepository = answerRepository;
         this.creationService = creationService;
         this.answerWriter = answerWriter;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_CREATE_FORM_RECORD - Creates a form record with its subtype and optional first answers. */
@@ -146,6 +150,7 @@ public class FormRecordService {
         Long accountId = SecurityUtils.getCurrentUserId();
         boolean callerIsPatient = SecurityUtils.hasRole("BENH_NHAN");
         checkOwner(record, callerIsPatient);
+        writeGuard.requireWriteAccess(record);
 
         if (record.getTemplateId() == null) {
             throw new AppException(ErrorCode.ANSWER_INVALID, "Hồ sơ này không theo mẫu phiếu nên không nhận câu trả lời");

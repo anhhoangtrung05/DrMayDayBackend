@@ -37,6 +37,7 @@ public class ActivityAssessmentService {
     private final UserAccountRepository userAccountRepository;
     private final PersonRepository personRepository;
     private final Clock clock;
+    private final MedicalRecordWriteGuard writeGuard;
 
     /**
      * CHRONIC_UPSERT_ACTIVITY_ASSESSMENT - Creates or updates the disease activity assessment for a chronic exam.
@@ -49,6 +50,7 @@ public class ActivityAssessmentService {
         Long examId = ChronicExamSupport.requireValidExamId(req.getExamId());
         MedicalVisit visit = ChronicExamSupport.requireChronicVisit(
                 medicalVisitRepository, examId, MISMATCH_MESSAGE);
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
 
         Short hssWithout = ChronicExamSupport.validateRange(
                 req.getHss7WhealWithoutMedication(), 0, 21, "hss7_wheal_without_medication");

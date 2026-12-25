@@ -1,5 +1,6 @@
 package com.example.drmayday.features.prescription.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
@@ -68,6 +69,7 @@ class PrescriptionServiceTest {
     @Mock private MedicationRepository medicationRepository;
     @Mock private MedicationDiscontinuationRepository discontinuationRepository;
     @Mock private MedicalRecordRepository medicalRecordRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
     @Mock private com.example.drmayday.repository.MedicalVisitRepository medicalVisitRepository;
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 

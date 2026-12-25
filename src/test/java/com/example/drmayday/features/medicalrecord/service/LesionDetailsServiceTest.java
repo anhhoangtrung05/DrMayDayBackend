@@ -47,6 +47,7 @@ class LesionDetailsServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private LesionDetailsService lesionDetailsService;
@@ -220,11 +221,11 @@ class LesionDetailsServiceTest {
         @Test
         @DisplayName("[Happy Path] Existing CAP detail is deleted")
         void deleteLesionDetail_existingCapDetail_deletesDetail() {
-            when(acuteLesionDetailRepository.existsById(101L)).thenReturn(true);
-            doNothing().when(acuteLesionDetailRepository).deleteById(101L);
+            AcuteLesionDetail detail = AcuteLesionDetail.builder().acuteLesionDetailId(101L).build();
+            when(acuteLesionDetailRepository.findById(101L)).thenReturn(Optional.of(detail));
 
             assertDoesNotThrow(() -> lesionDetailsService.deleteLesionDetail("101", "CAP"));
-            verify(acuteLesionDetailRepository).deleteById(101L);
+            verify(acuteLesionDetailRepository).delete(detail);
         }
 
         @Test

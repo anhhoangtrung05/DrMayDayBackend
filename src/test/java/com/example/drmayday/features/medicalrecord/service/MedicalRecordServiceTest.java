@@ -68,6 +68,7 @@ class MedicalRecordServiceTest {
     @Mock private PersonRepository personRepo;
     @Mock private ClinicRoomRepository clinicRoomRepo;
     @Mock private FormAnswerRepository formAnswerRepo;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     @InjectMocks
     private MedicalRecordService service;

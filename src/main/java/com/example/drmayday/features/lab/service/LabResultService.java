@@ -1,5 +1,6 @@
 package com.example.drmayday.features.lab.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.lab.dto.LabResultResponse;
 import com.example.drmayday.features.lab.dto.UpsertLabResultsRequest;
 import com.example.drmayday.common.exception.AppException;
@@ -42,19 +43,22 @@ public class LabResultService {
     private final AcuteClinicalTestResultRepository acuteRepository;
     private final ChronicClinicalTestResultRepository chronicRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public LabResultService(MedicalRecordRepository medicalRecordRepository,
                                 MedicalVisitRepository medicalVisitRepository,
                                 ClinicalTestResultRepository clinicalTestResultRepository,
                                 AcuteClinicalTestResultRepository acuteRepository,
                                 ChronicClinicalTestResultRepository chronicRepository,
-                                ApplicationEventPublisher eventPublisher) {
+                                ApplicationEventPublisher eventPublisher,
+                                MedicalRecordWriteGuard writeGuard) {
         this.medicalRecordRepository = medicalRecordRepository;
         this.medicalVisitRepository = medicalVisitRepository;
         this.clinicalTestResultRepository = clinicalTestResultRepository;
         this.acuteRepository = acuteRepository;
         this.chronicRepository = chronicRepository;
         this.eventPublisher = eventPublisher;
+        this.writeGuard = writeGuard;
     }
 
     /** LAB_UPSERT_LAB_RESULTS - Saves common and CAP/MAN-specific laboratory results in one transaction. */
@@ -70,6 +74,7 @@ public class LabResultService {
         MedicalRecord record = medicalRecordRepository.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND,
                         "Không tìm thấy hồ sơ bệnh án " + req.getRecordId()));
+        writeGuard.requireWriteAccess(record);
         MedicalVisit visit = medicalVisitRepository.findById(req.getPhienKhamId())
                 .filter(v -> req.getRecordId().equals(v.getMedicalRecordId()))
                 .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND,

@@ -25,11 +25,14 @@ public class ChronicDiagnosisService {
 
     private final MedicalRecordRepository medicalRecordRepo;
     private final ChronicUrticariaRecordRepository chronicRepo;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public ChronicDiagnosisService(MedicalRecordRepository medicalRecordRepo,
-                                        ChronicUrticariaRecordRepository chronicRepo) {
+                                        ChronicUrticariaRecordRepository chronicRepo,
+                                        MedicalRecordWriteGuard writeGuard) {
         this.medicalRecordRepo = medicalRecordRepo;
         this.chronicRepo = chronicRepo;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_UPSERT_CHRONIC_DIAGNOSIS - Creates or updates MAN-level clinical information, including CSU/CIndU diagnosis, subtype, inducible type, and disease course; applies only to MAN records. */
@@ -37,6 +40,7 @@ public class ChronicDiagnosisService {
     public ChronicDiagnosisResponse upsertChronicDiagnosis(UpsertChronicDiagnosisRequest req) {
         MedicalRecord record = medicalRecordRepo.findById(req.getRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
 
         if (!"MAN".equals(record.getMedicalRecordType())) {
             throw new AppException(ErrorCode.RECORD_TYPE_MISMATCH, "Hồ sơ bệnh án không phải hồ sơ bệnh án mạn tính");

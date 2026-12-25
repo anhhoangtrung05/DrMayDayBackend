@@ -44,6 +44,7 @@ public class MedicalRecordService {
     private final PersonRepository personRepo;
     private final ClinicRoomRepository clinicRoomRepo;
     private final FormAnswerRepository formAnswerRepo;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public MedicalRecordService(MedicalRecordRepository medicalRecordRepo,
                                      AcuteUrticariaRecordRepository acuteRepo,
@@ -56,7 +57,8 @@ public class MedicalRecordService {
                                      InfectionStatusRepository infectionRepo,
                                      PersonRepository personRepo,
                                      ClinicRoomRepository clinicRoomRepo,
-                                     FormAnswerRepository formAnswerRepo) {
+                                     FormAnswerRepository formAnswerRepo,
+                                     MedicalRecordWriteGuard writeGuard) {
         this.medicalRecordRepo = medicalRecordRepo;
         this.acuteRepo = acuteRepo;
         this.chronicRepo = chronicRepo;
@@ -69,6 +71,7 @@ public class MedicalRecordService {
         this.personRepo = personRepo;
         this.clinicRoomRepo = clinicRoomRepo;
         this.formAnswerRepo = formAnswerRepo;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_CREATE_MEDICAL_RECORD - Creates a patient medical record, derives its CAP or MAN type using the six-week classification threshold, and initializes the matching empty subtype. */
@@ -95,6 +98,7 @@ public class MedicalRecordService {
 
         MedicalRecord record = MedicalRecord.builder()
                 .patientId(patientId)
+                .assignedDoctorId(writeGuard.currentDoctorId())
                 .medicalRecordType(type)
                 .status(req.getTrangThai() != null ? req.getTrangThai() : "draft")
                 .referringFacilityDiagnosis(req.getChanDoanTuyenTruoc())
@@ -197,6 +201,7 @@ public class MedicalRecordService {
         Long id = parseLong(idStr, ErrorCode.MEDICAL_RECORD_NOT_FOUND);
         MedicalRecord record = medicalRecordRepo.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
 
         if (req.getTrangThai() != null) {
             if (!VALID_STATUSES.contains(req.getTrangThai())) {
@@ -236,6 +241,7 @@ public class MedicalRecordService {
         Long id = parseLong(idStr, ErrorCode.MEDICAL_RECORD_NOT_FOUND);
         MedicalRecord record = medicalRecordRepo.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        writeGuard.requireWriteAccess(record);
 
         try {
             formAnswerRepo.deleteByMedicalRecordId(id);
@@ -313,6 +319,7 @@ public class MedicalRecordService {
         if (!medicalRecordRepo.existsById(req.getRecordId())) {
             throw new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND);
         }
+        writeGuard.requireWriteAccess(req.getRecordId());
 
         validateTriState(req.getTienSuCoDia(), "tien_su_co_dia");
         validateTriState(req.getTienSuDiUng(), "tien_su_di_ung");

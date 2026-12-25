@@ -26,16 +26,19 @@ public class LesionDetailsService {
     private final AcuteLesionDetailRepository acuteLesionDetailRepository;
     private final WhealLesionDetailRepository whealLesionDetailRepository;
     private final WhealFeatureRepository whealFeatureRepository;
+    private final MedicalRecordWriteGuard writeGuard;
     public LesionDetailsService(MedicalVisitRepository medicalVisitRepository,
                                     MedicalRecordRepository medicalRecordRepository,
                                     AcuteLesionDetailRepository acuteLesionDetailRepository,
                                     WhealLesionDetailRepository whealLesionDetailRepository,
-                                    WhealFeatureRepository whealFeatureRepository) {
+                                    WhealFeatureRepository whealFeatureRepository,
+                                    MedicalRecordWriteGuard writeGuard) {
         this.medicalVisitRepository = medicalVisitRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.acuteLesionDetailRepository = acuteLesionDetailRepository;
         this.whealLesionDetailRepository = whealLesionDetailRepository;
         this.whealFeatureRepository = whealFeatureRepository;
+        this.writeGuard = writeGuard;
     }
 
     /** MEDICAL_RECORDS_ADD_LESION_DETAILS_BULK - Adds one or more lesion-detail entries to an exam and routes each entry to the CAP or MAN storage table based on the exam's record type. */
@@ -57,6 +60,7 @@ public class LesionDetailsService {
 
         MedicalVisit visit = medicalVisitRepository.findById(examIdLong)
                 .orElseThrow(() -> new AppException(ErrorCode.EXAM_NOT_FOUND, "Không tìm thấy phiên khám: " + examIdLong));
+        writeGuard.requireWriteAccess(visit.getMedicalRecordId());
 
         String loaiBenhAn = visit.getMedicalRecordType() != null ? visit.getMedicalRecordType().toUpperCase() : "CAP";
         List<LesionDetailResponse> result = new ArrayList<>();
@@ -208,6 +212,7 @@ public class LesionDetailsService {
         if ("CAP".equals(normalizedType)) {
             AcuteLesionDetail entity = acuteLesionDetailRepository.findById(idLong)
                     .orElseThrow(() -> new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong));
+            writeGuard.requireWriteAccessToExam(entity.getMedicalVisitId());
 
             BigDecimal maximumSize = req.getKichThuocMm();
             if (isNegative(maximumSize) || isNegative(req.getMinimumSizeMm()) || isNegative(req.getUniformSizeMm())
@@ -238,6 +243,7 @@ public class LesionDetailsService {
         } else {
             WhealLesionDetail entity = whealLesionDetailRepository.findById(idLong)
                     .orElseThrow(() -> new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong));
+            writeGuard.requireWriteAccessToExam(entity.getMedicalVisitId());
 
             String featureName = null;
             if (req.getMaDacDiemSanPhu() != null && !req.getMaDacDiemSanPhu().isBlank()) {
@@ -296,15 +302,15 @@ public class LesionDetailsService {
         }
 
         if ("CAP".equals(normalizedType)) {
-            if (!acuteLesionDetailRepository.existsById(idLong)) {
-                throw new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong);
-            }
-            acuteLesionDetailRepository.deleteById(idLong);
+            AcuteLesionDetail entity = acuteLesionDetailRepository.findById(idLong)
+                    .orElseThrow(() -> new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong));
+            writeGuard.requireWriteAccessToExam(entity.getMedicalVisitId());
+            acuteLesionDetailRepository.delete(entity);
         } else {
-            if (!whealLesionDetailRepository.existsById(idLong)) {
-                throw new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong);
-            }
-            whealLesionDetailRepository.deleteById(idLong);
+            WhealLesionDetail entity = whealLesionDetailRepository.findById(idLong)
+                    .orElseThrow(() -> new AppException(ErrorCode.LESION_DETAIL_NOT_FOUND, "Không tìm thấy chi tiết tổn thương với id: " + idLong));
+            writeGuard.requireWriteAccessToExam(entity.getMedicalVisitId());
+            whealLesionDetailRepository.delete(entity);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.drmayday.features.media.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.media.dto.AnswerImageItemResponse;
 import com.example.drmayday.features.media.dto.AnswerImageResponse;
 import com.example.drmayday.features.media.dto.CreateAnswerImageRequest;
@@ -38,19 +39,22 @@ public class AnswerImageService {
     private final AttachmentRepository attachmentRepository;
     private final UserAccountRepository userAccountRepository;
     private final StorageService storageService;
+    private final MedicalRecordWriteGuard writeGuard;
 
     public AnswerImageService(AnswerImageRepository answerImageRepository,
                                 FormAnswerRepository formAnswerRepository,
                                 MedicalRecordRepository medicalRecordRepository,
                                 AttachmentRepository attachmentRepository,
                                 UserAccountRepository userAccountRepository,
-                                StorageService storageService) {
+                                StorageService storageService,
+                                MedicalRecordWriteGuard writeGuard) {
         this.answerImageRepository = answerImageRepository;
         this.formAnswerRepository = formAnswerRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.attachmentRepository = attachmentRepository;
         this.userAccountRepository = userAccountRepository;
         this.storageService = storageService;
+        this.writeGuard = writeGuard;
     }
 
     /**
@@ -72,6 +76,7 @@ public class AnswerImageService {
         MedicalRecord record = medicalRecordRepository.findById(answer.getMedicalRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         checkRecordAccess(record);
+        writeGuard.requireWriteAccess(record);
 
         Attachment attachment = attachmentRepository.findById(request.getAttachmentId())
                 .orElseThrow(() -> new AppException(ErrorCode.ATTACHMENT_NOT_FOUND));
@@ -163,6 +168,7 @@ public class AnswerImageService {
         MedicalRecord record = medicalRecordRepository.findById(answer.getMedicalRecordId())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
         checkRecordAccess(record);
+        writeGuard.requireWriteAccess(record);
 
         answerImageRepository.delete(link);
         answerImageRepository.flush();

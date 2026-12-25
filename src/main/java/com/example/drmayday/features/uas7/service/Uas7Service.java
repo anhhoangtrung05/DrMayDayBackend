@@ -1,5 +1,6 @@
 package com.example.drmayday.features.uas7.service;
 
+import com.example.drmayday.features.medicalrecord.service.MedicalRecordWriteGuard;
 import com.example.drmayday.features.uas7.dto.CreateUas7CycleRequest;
 import com.example.drmayday.features.uas7.dto.CreateUas7ScoreRequest;
 import com.example.drmayday.features.uas7.dto.Uas7CycleDetailResponse;
@@ -56,6 +57,7 @@ public class Uas7Service {
     private final DailyUasLogRepository dailyUasLogRepository;
     private final PatientRepository patientRepository;
     private final UserAccountRepository userAccountRepository;
+    private final MedicalRecordWriteGuard writeGuard;
 
     /** UAS7_SCORE_GET_ELIGIBILITY - Checks for an active MAN medical record and a DANG_THEO_DOI cycle covering today, and reports today's score if present. */
     @Transactional(readOnly = true)
@@ -170,6 +172,7 @@ public class Uas7Service {
         DailyUasLog logEntry = dailyUasLogRepository.findById(uas7ScoreId)
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
         checkPatientOwnership(logEntry.getPatientId(), true);
+        writeGuard.requireWriteAccess(logEntry.getChronicMedicalRecordId());
 
         if ((request.getHssScore() != null && (request.getHssScore() < 0 || request.getHssScore() > 3))
                 || (request.getIssScore() != null && (request.getIssScore() < 0 || request.getIssScore() > 3))) {

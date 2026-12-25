@@ -60,6 +60,7 @@ class ActivityAssessmentServiceTest {
     private UserAccountRepository userAccountRepository;
     @Mock
     private PersonRepository personRepository;
+    @Mock private MedicalRecordWriteGuard writeGuard;
 
     private ActivityAssessmentService service;
 
@@ -72,7 +73,7 @@ class ActivityAssessmentServiceTest {
                 assessmentRepository,
                 userAccountRepository,
                 personRepository,
-                FIXED_CLOCK);
+                FIXED_CLOCK, writeGuard);
         authenticate(UserPrincipal.create(100L, 10L, "0900000010", "bac_si"));
     }
 
