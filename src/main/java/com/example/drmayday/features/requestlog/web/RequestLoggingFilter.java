@@ -11,7 +11,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.Ordered;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.ContentCachingResponseWrapper;
@@ -34,7 +33,6 @@ import java.util.UUID;
  * and the exception if one was thrown) into the Redis request log. It runs before Spring Security,
  * so requests refused with 401 or 403 are logged too. The request-log API itself is not logged.
  */
-@Component
 public class RequestLoggingFilter extends OncePerRequestFilter implements Ordered {
 
     /** Before Spring Security's filter chain (-100). */
