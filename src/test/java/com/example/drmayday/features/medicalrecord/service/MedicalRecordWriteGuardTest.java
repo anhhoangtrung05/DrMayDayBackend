@@ -10,6 +10,7 @@ import com.example.drmayday.repository.EmployeeRepository;
 import com.example.drmayday.repository.MedicalRecordRepository;
 import com.example.drmayday.repository.MedicalVisitRepository;
 import com.example.drmayday.repository.UserAccountRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The paths the API test cannot reach: races between doctors and tokens without a person id. */
@@ -41,6 +43,7 @@ class MedicalRecordWriteGuardTest {
     @Mock private MedicalVisitRepository visitRepository;
     @Mock private EmployeeRepository employeeRepository;
     @Mock private UserAccountRepository accountRepository;
+    @Mock private EntityManager entityManager;
     @InjectMocks private MedicalRecordWriteGuard guard;
 
     @AfterEach
@@ -70,7 +73,7 @@ class MedicalRecordWriteGuardTest {
         MedicalRecord record = record(null);
         guard.requireWriteAccess(record);
 
-        assertEquals(DOCTOR, record.getAssignedDoctorId());
+        verify(entityManager).refresh(record);
     }
 
     @Test

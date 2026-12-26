@@ -10,12 +10,14 @@ import com.example.drmayday.repository.EmployeeRepository;
 import com.example.drmayday.repository.MedicalRecordRepository;
 import com.example.drmayday.repository.MedicalVisitRepository;
 import com.example.drmayday.repository.UserAccountRepository;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
  * Lets a doctor write a medical record, or data that belongs to it, only when they are in charge of it.
- * The first doctor to write a record nobody is in charge of takes charge of it.
+ * The first doctor to write a record nobody is in charge of takes charge of it, which also moves a pending
+ * record to in_progress.
  *
  * <p>Other roles pass: what admins, nurses and patients may do is decided by the endpoint and its service.
  * Call it inside the transaction of the write, so a failed write does not leave the doctor in charge.
@@ -28,7 +30,9 @@ public class MedicalRecordWriteGuard {
     private final MedicalVisitRepository visitRepository;
     private final EmployeeRepository employeeRepository;
     private final UserAccountRepository accountRepository;
+    private final EntityManager entityManager;
 
+    /** Call it before changing the record: taking charge reloads it, which drops unsaved changes. */
     public void requireWriteAccess(MedicalRecord record) {
         Long doctorId = currentDoctorId();
         if (doctorId == null || doctorId.equals(record.getAssignedDoctorId())) {
@@ -37,7 +41,8 @@ public class MedicalRecordWriteGuard {
         if (record.getAssignedDoctorId() != null || !takeCharge(record.getMedicalRecordId(), doctorId)) {
             throw new AppException(ErrorCode.DOCTOR_NOT_ASSIGNED);
         }
-        record.setAssignedDoctorId(doctorId);
+        // The update bypassed the loaded entity; saving that stale copy would bring the old status back.
+        entityManager.refresh(record);
     }
 
     public void requireWriteAccess(Long recordId) {
