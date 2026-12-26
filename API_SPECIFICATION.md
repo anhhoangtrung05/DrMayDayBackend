@@ -2270,6 +2270,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
   - Tạo bệnh nhân hồ sơ bệnh án, derives its CAP hoặc MAN loại bằng six-week classification threshold, và initializes matching rỗng subtype.
+  - Không gửi `status` thì hồ sơ là `draft`. Bác sĩ tạo hồ sơ là bác sĩ phụ trách, nên `status = pending` do bác sĩ gửi được lưu thành `in_progress`.
   - Controller gọi `MedicalRecordService.createMedicalRecord(...)`.
   - Phương thức service chạy trong transaction.
 - **Kiểm thử:**
@@ -2385,9 +2386,24 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Phân quyền:** Người dùng đã xác thực (SecurityConfig yêu cầu Bearer token hợp lệ). Quy tắc phương thức: `hasAnyRole('ADMIN','DOCTOR')`.
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
+  - `1003` — Bác sĩ không phụ trách hồ sơ.
   - `1004` — Không tìm thấy tài nguyên.
+  - `1005` — Không được chuyển sang trạng thái này, hoặc bệnh nhân đã có hồ sơ khác đang mở (HTTP 409).
 - **Hành vi backend và cơ sở dữ liệu:**
   - Cập nhật các trường quản trị và định hướng chăm sóc của hồ sơ bệnh án mà không thay đổi dữ liệu phân hệ lâm sàng.
+  - Trường không gửi thì giữ nguyên; có thể chỉ gửi `status`.
+  - Hồ sơ chưa có bác sĩ phụ trách thì bác sĩ gọi API trở thành bác sĩ phụ trách, và hồ sơ `pending` chuyển sang `in_progress`. Mọi API ghi khác của bác sĩ vào hồ sơ cũng vậy.
+  - Luật chuyển trạng thái (gửi lại trạng thái hiện tại thì không đổi gì):
+
+    | Từ | Được chuyển sang |
+    |---|---|
+    | `draft` | `pending`, `in_progress`, `cancelled` |
+    | `pending` | `in_progress`, `cancelled` |
+    | `in_progress` | `completed`, `cancelled` |
+    | `completed`, `cancelled` | Chỉ ADMIN: `in_progress`, `pending` |
+
+  - Hồ sơ đã có bác sĩ phụ trách không chuyển về `pending` được.
+  - ADMIN mở lại hồ sơ chỉ khi bệnh nhân không có hồ sơ nào khác đang mở.
   - Controller gọi `MedicalRecordService.updateMedicalRecord(...)`.
   - Phương thức service chạy trong transaction.
 - **Kiểm thử:**
@@ -3329,6 +3345,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Mã lỗi:**
   - Theo quy tắc `BaseResponse` và `GlobalExceptionHandler` của hệ thống.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Trạng thái ban đầu: bác sĩ tạo thì `in_progress` và bác sĩ đó phụ trách hồ sơ; bệnh nhân hoặc admin tạo thì `pending`.
   - Xem controller, service và repository tương ứng trong mục Source.
 - **Kiểm thử:**
   - **[Happy Path]** [Happy Path] Xóa mẫu phiếu chưa dùng sẽ xóa cả phần, câu hỏi và lựa chọn

@@ -29,6 +29,14 @@ public class MedicalRecordService {
     private static final Set<String> VALID_TYPES = Set.of("CAP", "MAN");
     private static final Set<String> VALID_STATUSES = Set.of("draft", "pending", "in_progress", "completed", "cancelled");
     private static final Set<String> TERMINAL_STATUSES = Set.of("completed", "cancelled");
+    private static final Map<String, Set<String>> NEXT_STATUSES = Map.of(
+            "draft", Set.of("pending", "in_progress", "cancelled"),
+            "pending", Set.of("in_progress", "cancelled"),
+            "in_progress", Set.of("completed", "cancelled"),
+            "completed", Set.of(),
+            "cancelled", Set.of());
+    /** Where an admin may take a completed or cancelled record that was closed by mistake. */
+    private static final Set<String> REOPENED_STATUSES = Set.of("pending", "in_progress");
     private static final Set<String> VALID_FAMILY_HISTORY = Set.of("Co", "Khong", "Khong ro");
     private static final Set<String> VALID_TREATMENT_OUTCOMES = Set.of("Khoi benh", "Do", "Khong do", "Nang hon", "Chet", "Bien chung");
     private static final Set<String> VALID_TRI_STATE = Set.of("CO", "KHONG", "KHONG_RO");
@@ -96,11 +104,18 @@ public class MedicalRecordService {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Kết quả điều trị bảo hiểm không hợp lệ");
         }
 
+        Long doctorId = writeGuard.currentDoctorId();
+        String status = req.getTrangThai() != null ? req.getTrangThai() : "draft";
+        if (doctorId != null && "pending".equals(status)) {
+            // Pending means waiting for a doctor, and the creating doctor is already in charge.
+            status = "in_progress";
+        }
+
         MedicalRecord record = MedicalRecord.builder()
                 .patientId(patientId)
-                .assignedDoctorId(writeGuard.currentDoctorId())
+                .assignedDoctorId(doctorId)
                 .medicalRecordType(type)
-                .status(req.getTrangThai() != null ? req.getTrangThai() : "draft")
+                .status(status)
                 .referringFacilityDiagnosis(req.getChanDoanTuyenTruoc())
                 .initialClinicDiagnosis(req.getChanDoanBanDauPhongKham())
                 .onsetDurationWeeks(req.getThoiGianKhoiPhatTuan())
@@ -199,15 +214,15 @@ public class MedicalRecordService {
     @Transactional
     public MedicalRecordResponse updateMedicalRecord(String idStr, UpdateMedicalRecordRequest req) {
         Long id = parseLong(idStr, ErrorCode.MEDICAL_RECORD_NOT_FOUND);
-        MedicalRecord record = medicalRecordRepo.findById(id)
+        // Locked, so that the status it is checked against cannot change before the update.
+        MedicalRecord record = medicalRecordRepo.findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
+        // Read before the guard, which moves a pending record to in_progress when the doctor takes charge.
+        String previousStatus = record.getStatus();
         writeGuard.requireWriteAccess(record);
 
         if (req.getTrangThai() != null) {
-            if (!VALID_STATUSES.contains(req.getTrangThai())) {
-                throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Trạng thái không hợp lệ");
-            }
-            record.setStatus(req.getTrangThai());
+            changeStatus(record, previousStatus, req.getTrangThai());
         }
         if (req.getChanDoanTuyenTruoc() != null) record.setReferringFacilityDiagnosis(req.getChanDoanTuyenTruoc());
         if (req.getChanDoanBanDauPhongKham() != null) record.setInitialClinicDiagnosis(req.getChanDoanBanDauPhongKham());
@@ -233,6 +248,36 @@ public class MedicalRecordService {
         record = medicalRecordRepo.saveAndFlush(record);
         log.info("Updated medical record {}", id);
         return MedicalRecordResponse.from(record);
+    }
+
+    /** Applies the status flow. Sending the status the record already had changes nothing. */
+    private void changeStatus(MedicalRecord record, String from, String to) {
+        if (!VALID_STATUSES.contains(to)) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Trạng thái không hợp lệ");
+        }
+        if (to.equals(from)) {
+            return;
+        }
+        boolean reopening = TERMINAL_STATUSES.contains(from)
+                && REOPENED_STATUSES.contains(to)
+                && SecurityUtils.hasRole("ADMIN");
+        if (!reopening && !NEXT_STATUSES.get(from).contains(to)) {
+            throw new AppException(ErrorCode.MEDICAL_RECORD_INVALID_STATUS_TRANSITION,
+                    "Không thể chuyển hồ sơ từ " + from + " sang " + to);
+        }
+        if ("pending".equals(to) && record.getAssignedDoctorId() != null) {
+            throw new AppException(ErrorCode.MEDICAL_RECORD_INVALID_STATUS_TRANSITION,
+                    "Hồ sơ đã có bác sĩ phụ trách nên không thể chuyển về pending");
+        }
+        if (reopening) {
+            // Queues up with record creation, which locks the patient too, so only one record ends up open.
+            patientRepo.findByIdForUpdate(record.getPatientId())
+                    .orElseThrow(() -> new AppException(ErrorCode.PATIENT_PROFILE_NOT_FOUND));
+            if (medicalRecordRepo.existsByPatientIdAndStatusNotIn(record.getPatientId(), TERMINAL_STATUSES)) {
+                throw new AppException(ErrorCode.PATIENT_ALREADY_HAS_ACTIVE_RECORD);
+            }
+        }
+        record.setStatus(to);
     }
 
     /** MEDICAL_RECORDS_DELETE_MEDICAL_RECORD - Deletes a medical record only when it has no dependent data such as exams, prescriptions, or files restricted by foreign keys. */

@@ -20,9 +20,13 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
     @Query("SELECT m FROM MedicalRecord m WHERE m.medicalRecordId = :id")
     Optional<MedicalRecord> findByIdForUpdate(@Param("id") Long id);
 
-    /** Puts the doctor in charge of a record nobody is in charge of; returns 0 when somebody already is. */
+    /**
+     * Puts the doctor in charge of a record nobody is in charge of; returns 0 when somebody already is.
+     * A pending record moves to in_progress with it: pending means that no doctor has taken the record yet.
+     */
     @Modifying
-    @Query("UPDATE MedicalRecord m SET m.assignedDoctorId = :doctorId "
+    @Query("UPDATE MedicalRecord m SET m.assignedDoctorId = :doctorId, "
+            + "m.status = CASE WHEN m.status = 'pending' THEN 'in_progress' ELSE m.status END "
             + "WHERE m.medicalRecordId = :id AND m.assignedDoctorId IS NULL")
     int assignDoctorIfUnassigned(@Param("id") Long id, @Param("doctorId") Long doctorId);
 

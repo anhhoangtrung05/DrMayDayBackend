@@ -36,7 +36,8 @@ public class FormRecordService {
 
     private static final Logger log = LoggerFactory.getLogger(FormRecordService.class);
     private static final Set<String> RECORD_TYPES = Set.of("CAP", "MAN");
-    private static final String INITIAL_STATUS = "pending";
+    private static final String WAITING_STATUS = "pending";
+    private static final String IN_CHARGE_STATUS = "in_progress";
 
     private final MedicalRecordRepository recordRepository;
     private final PatientRepository patientRepository;
@@ -128,7 +129,7 @@ public class FormRecordService {
         MedicalRecord record = creationService.create(NewMedicalRecord.builder()
                 .patientId(patientId)
                 .type(request.recordType())
-                .status(INITIAL_STATUS)
+                .status(assignedDoctorId == null ? WAITING_STATUS : IN_CHARGE_STATUS)
                 .templateId(templateId)
                 .assignedDoctorId(assignedDoctorId)
                 .createdByAccountId(accountId)

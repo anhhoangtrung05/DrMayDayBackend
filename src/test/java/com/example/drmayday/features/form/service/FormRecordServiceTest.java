@@ -106,7 +106,7 @@ class FormRecordServiceTest {
     class CreateFormRecord {
 
         @Test
-        @DisplayName("[Happy Path] Bác sĩ tạo hồ sơ: trạng thái pending, bác sĩ phụ trách là người gọi, tài khoản tạo là người gọi")
+        @DisplayName("[Happy Path] Bác sĩ tạo hồ sơ: trạng thái in_progress, bác sĩ phụ trách là người gọi, tài khoản tạo là người gọi")
         void doctor() {
             loginAs("bac_si");
             FormRecordResponse response = service.createFormRecord(create(9L, null));
@@ -114,7 +114,7 @@ class FormRecordServiceTest {
             ArgumentCaptor<NewMedicalRecord> command = ArgumentCaptor.forClass(NewMedicalRecord.class);
             verify(creationService).create(command.capture());
             assertEquals(9L, command.getValue().patientId());
-            assertEquals("pending", command.getValue().status());
+            assertEquals("in_progress", command.getValue().status());
             assertEquals("T1", command.getValue().templateId());
             assertEquals(PERSON, command.getValue().assignedDoctorId());
             assertEquals(ACCOUNT, command.getValue().createdByAccountId());
