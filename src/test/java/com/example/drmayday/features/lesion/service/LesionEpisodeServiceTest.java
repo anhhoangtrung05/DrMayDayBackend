@@ -47,15 +47,24 @@ class LesionEpisodeServiceTest {
     @Mock private LesionPhotoRepository lesionPhotoRepository;
     @Mock private UserAccountRepository userAccountRepository;
 
-    @InjectMocks
     private LesionEpisodeService lesionEpisodeService;
 
     private static final Long PATIENT_ID = 2L;
+    private static final Long DOCTOR_ACCOUNT_ID = 70L;
+    private static final Long DOCTOR_PERSON_ID = 7L;
     private static final Long OTHER_PATIENT_ID = 99L;
     private static final Long CHRONIC_RECORD_ID = 10L;
 
     @BeforeEach
     void setUp() {
+        lesionEpisodeService = new LesionEpisodeService(
+                skinLesionEpisodeRepository,
+                medicalRecordRepository,
+                patientRepository,
+                lesionLocationRepository,
+                lesionPhotoRepository,
+                userAccountRepository,
+                new LesionOwnerCheck(userAccountRepository, medicalRecordRepository));
         setSecurityUser(PATIENT_ID, "0912345678", "benh_nhan");
     }
 
@@ -418,6 +427,120 @@ class LesionEpisodeServiceTest {
             when(skinLesionEpisodeRepository.findById(201L)).thenReturn(Optional.of(other));
             assertEquals(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA, assertThrows(AppException.class, () ->
                     lesionEpisodeService.deleteLesionEpisode("201")).getErrorCode());
+        }
+    }
+
+    @Nested
+    @DisplayName("LESION_ASSIGNED_DOCTOR_ACCESS")
+    class AssignedDoctorAccessTests {
+
+        @Test
+        @DisplayName("[Happy Path] Bác sĩ phụ trách tạo, sửa và xóa đợt tổn thương gắn hồ sơ MAN")
+        void assignedDoctor_canCreateEditAndDeleteLinkedEpisode() {
+            setSecurityUser(DOCTOR_ACCOUNT_ID, "0900000007", "bac_si");
+            mockUserAccount(DOCTOR_ACCOUNT_ID, DOCTOR_PERSON_ID);
+            when(medicalRecordRepository.findById(CHRONIC_RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder()
+                            .medicalRecordId(CHRONIC_RECORD_ID)
+                            .patientId(PATIENT_ID)
+                            .medicalRecordType("MAN")
+                            .assignedDoctorId(DOCTOR_PERSON_ID)
+                            .build()));
+            when(patientRepository.existsById(PATIENT_ID)).thenReturn(true);
+            when(skinLesionEpisodeRepository.saveAndFlush(any(SkinLesionEpisode.class)))
+                    .thenAnswer(invocation -> {
+                        SkinLesionEpisode ep = invocation.getArgument(0);
+                        ep.setSkinLesionEpisodeId(300L);
+                        return ep;
+                    });
+
+            LesionEpisodeResponse created = lesionEpisodeService.createLesionEpisode(
+                    CreateLesionEpisodeRequest.builder()
+                            .hoSoManId(String.valueOf(CHRONIC_RECORD_ID))
+                            .tenDotTonThuongDa("Đợt do bác sĩ ghi nhận")
+                            .build());
+            assertEquals(PATIENT_ID, created.getPatientId());
+            assertEquals(CHRONIC_RECORD_ID, created.getHoSoManId());
+
+            SkinLesionEpisode existing = SkinLesionEpisode.builder()
+                    .skinLesionEpisodeId(300L)
+                    .patientId(PATIENT_ID)
+                    .chronicMedicalRecordId(CHRONIC_RECORD_ID)
+                    .episodeName("Cũ")
+                    .build();
+            when(skinLesionEpisodeRepository.findById(300L)).thenReturn(Optional.of(existing));
+
+            LesionEpisodeResponse updated = lesionEpisodeService.editLesionEpisode(
+                    "300", UpdateLesionEpisodeRequest.builder().tenDotTonThuongDa("Mới").build());
+            assertEquals("Mới", updated.getTenDotTonThuongDa());
+
+            when(lesionLocationRepository.existsBySkinLesionEpisodeId(300L)).thenReturn(false);
+            when(lesionPhotoRepository.existsBySkinLesionEpisodeId(300L)).thenReturn(false);
+            assertDoesNotThrow(() -> lesionEpisodeService.deleteLesionEpisode("300"));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ tạo đợt thiếu chronic_record_id bị 400; sai loại MAN bị 400; không phụ trách bị DOCTOR_NOT_ASSIGNED")
+        void doctorCreate_validatesRequiredRecordAssignmentAndType() {
+            setSecurityUser(DOCTOR_ACCOUNT_ID, "0900000007", "bac_si");
+            assertEquals(ErrorCode.MISSING_REQUIRED_PARAMETER, assertThrows(AppException.class, () ->
+                    lesionEpisodeService.createLesionEpisode(
+                            CreateLesionEpisodeRequest.builder().tenDotTonThuongDa("Đợt").build())).getErrorCode());
+
+            mockUserAccount(DOCTOR_ACCOUNT_ID, DOCTOR_PERSON_ID);
+            when(medicalRecordRepository.findById(CHRONIC_RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder()
+                            .medicalRecordId(CHRONIC_RECORD_ID)
+                            .patientId(PATIENT_ID)
+                            .medicalRecordType("CAP")
+                            .assignedDoctorId(DOCTOR_PERSON_ID + 1)
+                            .build()));
+            // Unassigned doctor must get DOCTOR_NOT_ASSIGNED before the CAP/MAN type check
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED, assertThrows(AppException.class, () ->
+                    lesionEpisodeService.createLesionEpisode(
+                            CreateLesionEpisodeRequest.builder()
+                                    .hoSoManId(String.valueOf(CHRONIC_RECORD_ID))
+                                    .tenDotTonThuongDa("Đợt")
+                                    .build())).getErrorCode());
+
+            when(medicalRecordRepository.findById(CHRONIC_RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder()
+                            .medicalRecordId(CHRONIC_RECORD_ID)
+                            .patientId(PATIENT_ID)
+                            .medicalRecordType("CAP")
+                            .assignedDoctorId(DOCTOR_PERSON_ID)
+                            .build()));
+            assertEquals(ErrorCode.INVALID_PARAMETER_VALUE, assertThrows(AppException.class, () ->
+                    lesionEpisodeService.createLesionEpisode(
+                            CreateLesionEpisodeRequest.builder()
+                                    .hoSoManId(String.valueOf(CHRONIC_RECORD_ID))
+                                    .tenDotTonThuongDa("Đợt")
+                                    .build())).getErrorCode());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ không phụ trách bị từ chối khi sửa hoặc xóa đợt tổn thương")
+        void unassignedDoctor_cannotEditOrDeleteEpisode() {
+            setSecurityUser(DOCTOR_ACCOUNT_ID, "0900000007", "bac_si");
+            mockUserAccount(DOCTOR_ACCOUNT_ID, DOCTOR_PERSON_ID);
+            SkinLesionEpisode existing = SkinLesionEpisode.builder()
+                    .skinLesionEpisodeId(301L)
+                    .patientId(PATIENT_ID)
+                    .chronicMedicalRecordId(CHRONIC_RECORD_ID)
+                    .build();
+            when(skinLesionEpisodeRepository.findById(301L)).thenReturn(Optional.of(existing));
+            when(medicalRecordRepository.findById(CHRONIC_RECORD_ID)).thenReturn(Optional.of(
+                    MedicalRecord.builder()
+                            .medicalRecordId(CHRONIC_RECORD_ID)
+                            .patientId(PATIENT_ID)
+                            .assignedDoctorId(DOCTOR_PERSON_ID + 1)
+                            .build()));
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED, assertThrows(AppException.class, () ->
+                    lesionEpisodeService.editLesionEpisode("301",
+                            UpdateLesionEpisodeRequest.builder().tenDotTonThuongDa("X").build())).getErrorCode());
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED, assertThrows(AppException.class, () ->
+                    lesionEpisodeService.deleteLesionEpisode("301")).getErrorCode());
         }
     }
 

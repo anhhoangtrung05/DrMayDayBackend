@@ -3,6 +3,7 @@ import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
 import com.example.drmayday.entity.LesionLocation;
+import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Person;
 import com.example.drmayday.entity.SkinLesionEpisode;
 import com.example.drmayday.entity.UserAccount;
@@ -11,6 +12,7 @@ import com.example.drmayday.features.lesion.dto.LesionLocationResponse;
 import com.example.drmayday.features.lesion.dto.UpdateLesionLocationRequest;
 import com.example.drmayday.repository.LesionLocationRepository;
 import com.example.drmayday.repository.LesionPhotoRepository;
+import com.example.drmayday.repository.MedicalRecordRepository;
 import com.example.drmayday.repository.SkinLesionEpisodeRepository;
 import com.example.drmayday.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -59,13 +61,14 @@ class LesionLocationServiceTest {
     @Mock private SkinLesionEpisodeRepository episodeRepository;
     @Mock private LesionPhotoRepository photoRepository;
     @Mock private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordRepository medicalRecordRepository;
 
     private LesionLocationService service;
 
     @BeforeEach
     void setUp() {
         service = new LesionLocationService(locationRepository, episodeRepository, photoRepository,
-                new LesionOwnerCheck(userAccountRepository));
+                new LesionOwnerCheck(userAccountRepository, medicalRecordRepository));
         logIn("benh_nhan");
     }
 
@@ -701,6 +704,65 @@ class LesionLocationServiceTest {
             givenEpisode();
             givenCaller(999L);
             assertCode(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA, this::delete);
+        }
+    }
+
+    @Nested
+    @DisplayName("AssignedDoctorAccess")
+    class AssignedDoctorAccess {
+
+        @Test
+        @DisplayName("[Happy Path] Bác sĩ phụ trách tạo, sửa và xóa vị trí tổn thương")
+        void assignedDoctor_canCreateEditAndDelete() {
+            logIn("bac_si");
+            givenCaller(88L);
+            when(episodeRepository.findById(EPISODE_ID)).thenReturn(Optional.of(SkinLesionEpisode.builder()
+                    .skinLesionEpisodeId(EPISODE_ID).patientId(PERSON_ID).chronicMedicalRecordId(100L).build()));
+            when(medicalRecordRepository.findById(100L)).thenReturn(Optional.of(MedicalRecord.builder()
+                    .medicalRecordId(100L).patientId(PERSON_ID).assignedDoctorId(88L).build()));
+            when(locationRepository.saveAndFlush(any(LesionLocation.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            LesionLocationResponse created = service.createLesionLocation(
+                    CreateLesionLocationRequest.builder()
+                            .episodeId(String.valueOf(EPISODE_ID))
+                            .bodyLocation("Cánh tay phải")
+                            .build());
+            assertEquals("Cánh tay phải", created.getBodyLocation());
+
+            givenLocation();
+            LesionLocationResponse updated = service.editLesionLocation(
+                    String.valueOf(LOCATION_ID),
+                    UpdateLesionLocationRequest.builder().bodyLocation("Lưng").build());
+            assertEquals("Lưng", updated.getBodyLocation());
+
+            when(photoRepository.existsByLesionLocationId(LOCATION_ID)).thenReturn(false);
+            service.deleteLesionLocation(String.valueOf(LOCATION_ID));
+            verify(locationRepository).delete(any(LesionLocation.class));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ không phụ trách bị từ chối với DOCTOR_NOT_ASSIGNED")
+        void unassignedDoctor_rejected() {
+            logIn("bac_si");
+            givenCaller(88L);
+            when(episodeRepository.findById(EPISODE_ID)).thenReturn(Optional.of(SkinLesionEpisode.builder()
+                    .skinLesionEpisodeId(EPISODE_ID).patientId(PERSON_ID).chronicMedicalRecordId(100L).build()));
+            when(medicalRecordRepository.findById(100L)).thenReturn(Optional.of(MedicalRecord.builder()
+                    .medicalRecordId(100L).patientId(PERSON_ID).assignedDoctorId(99L).build()));
+
+            assertCode(ErrorCode.DOCTOR_NOT_ASSIGNED, () -> service.createLesionLocation(
+                    CreateLesionLocationRequest.builder()
+                            .episodeId(String.valueOf(EPISODE_ID))
+                            .bodyLocation("Cánh tay")
+                            .build()));
+
+            givenLocation();
+            assertCode(ErrorCode.DOCTOR_NOT_ASSIGNED, () -> service.editLesionLocation(
+                    String.valueOf(LOCATION_ID),
+                    UpdateLesionLocationRequest.builder().bodyLocation("Lưng").build()));
+            assertCode(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    () -> service.deleteLesionLocation(String.valueOf(LOCATION_ID)));
         }
     }
 }

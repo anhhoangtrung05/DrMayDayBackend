@@ -10,6 +10,7 @@ import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.entity.Attachment;
 import com.example.drmayday.entity.LesionLocation;
 import com.example.drmayday.entity.LesionPhoto;
+import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.SkinLesionEpisode;
 import com.example.drmayday.features.media.service.StorageService;
 import com.example.drmayday.repository.AttachmentRepository;
@@ -28,6 +29,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -86,8 +88,11 @@ public class LesionPhotoService {
             throw new AppException(ErrorCode.PHOTO_NEEDS_EPISODE_OR_LOCATION);
         }
 
-        Attachment attachment = requireOwnedImage(attachmentId);
-        Long photoEpisodeId = resolveOwnedEpisodeId(episodeId, locationId);
+        AccessibleImage accessibleImage = requireOwnedImage(attachmentId);
+        SkinLesionEpisode episode = resolveOwnedEpisode(episodeId, locationId);
+        if (!Objects.equals(accessibleImage.patientId(), episode.getPatientId())) {
+            throw invalid("Tệp đính kèm và đợt tổn thương không thuộc cùng một bệnh nhân");
+        }
 
         OffsetDateTime now = now();
         FieldValues values = validate(new RawFields(
@@ -96,7 +101,7 @@ public class LesionPhotoService {
                 request.getLocalAuasIndex(), request.getImageUrl()), now);
         LesionPhoto photo = LesionPhoto.builder()
                 .attachmentId(attachmentId)
-                .skinLesionEpisodeId(photoEpisodeId)
+                .skinLesionEpisodeId(episode.getSkinLesionEpisodeId())
                 .lesionLocationId(locationId)
                 .photographedAt(values.photographedAt())
                 .progressionMilestone(values.progressionMilestone())
@@ -111,7 +116,7 @@ public class LesionPhotoService {
                 .build();
 
         // The relation is not insertable, so the response takes the attachment loaded above
-        return toResponse(save(photo), attachment);
+        return toResponse(save(photo), accessibleImage.attachment());
     }
 
     /** LESION_GET_LESION_PHOTOS - Lists photos filtered by an accessible episode and/or location. */
@@ -230,34 +235,38 @@ public class LesionPhotoService {
     }
 
     // The file belongs to the patient of its medical record, not to the account that uploaded it
-    private Attachment requireOwnedImage(Long attachmentId) {
+    private AccessibleImage requireOwnedImage(Long attachmentId) {
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTACHMENT_NOT_FOUND));
-        Long ownerId = medicalRecordRepository.findById(attachment.getMedicalRecordId())
-            .map(record -> record.getPatientId())
-                .orElseThrow(() -> new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
-        lesionOwnerCheck.assertCurrentPatientIs(ownerId);
+        MedicalRecord record = medicalRecordRepository.findById(attachment.getMedicalRecordId())
+                .orElseThrow(() -> new AppException(lesionOwnerCheck.isDoctor()
+                        ? ErrorCode.DOCTOR_NOT_ASSIGNED
+                        : ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
+        lesionOwnerCheck.assertCanEditRecord(record);
         if (!IMAGE_MEDIA_TYPE.equals(attachment.getMediaType())) {
             throw new AppException(ErrorCode.IMAGE_FILE_REQUIRED, "Tệp đính kèm phải là hình ảnh");
         }
-        return attachment;
+        return new AccessibleImage(attachment, record.getPatientId());
     }
 
     // The episode to store: the one sent, otherwise the location's own episode
-    private Long resolveOwnedEpisodeId(Long episodeId, Long locationId) {
+    private SkinLesionEpisode resolveOwnedEpisode(Long episodeId, Long locationId) {
+        SkinLesionEpisode episode = null;
         if (episodeId != null) {
-            lesionOwnerCheck.assertCurrentPatientOwns(requireEpisode(episodeId));
+            episode = requireEpisode(episodeId);
+            lesionOwnerCheck.assertCanEditEpisode(episode);
         }
         if (locationId == null) {
-            return episodeId;
+            return episode;
         }
         LesionLocation location = requireLocation(locationId);
-        if (episodeId != null) {
+        if (episode != null) {
             assertLocationInEpisode(location, episodeId);
-            return episodeId;
+            return episode;
         }
-        lesionOwnerCheck.assertCurrentPatientOwns(requireEpisode(location.getSkinLesionEpisodeId()));
-        return location.getSkinLesionEpisodeId();
+        SkinLesionEpisode locationEpisode = requireEpisode(location.getSkinLesionEpisodeId());
+        lesionOwnerCheck.assertCanEditEpisode(locationEpisode);
+        return locationEpisode;
     }
 
     private LesionPhoto requireOwnedPhoto(String rawId) {
@@ -266,12 +275,19 @@ public class LesionPhotoService {
                 .orElseThrow(() -> new AppException(ErrorCode.LESION_PHOTO_NOT_FOUND));
         // A row written outside this API may have no episode, so nobody can be shown to own it
         if (photo.getSkinLesionEpisodeId() == null) {
-            throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA);
+            throw new AppException(lesionOwnerCheck.isDoctor()
+                    ? ErrorCode.DOCTOR_NOT_ASSIGNED
+                    : ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA);
         }
         SkinLesionEpisode episode = skinLesionEpisodeRepository.findById(photo.getSkinLesionEpisodeId())
-                .orElseThrow(() -> new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
-        lesionOwnerCheck.assertCurrentPatientOwns(episode);
+                .orElseThrow(() -> new AppException(lesionOwnerCheck.isDoctor()
+                        ? ErrorCode.DOCTOR_NOT_ASSIGNED
+                        : ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA));
+        lesionOwnerCheck.assertCanEditEpisode(episode);
         return photo;
+    }
+
+    private record AccessibleImage(Attachment attachment, Long patientId) {
     }
 
     private SkinLesionEpisode requireEpisode(Long episodeId) {

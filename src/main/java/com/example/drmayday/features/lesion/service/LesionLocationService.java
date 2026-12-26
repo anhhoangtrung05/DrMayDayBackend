@@ -50,12 +50,12 @@ public class LesionLocationService {
         this.lesionOwnerCheck = lesionOwnerCheck;
     }
 
-    /** LESION_CREATE_LESION_LOCATION - Creates a body location under an episode owned by the patient. */
+    /** LESION_CREATE_LESION_LOCATION - Creates a body location under an episode editable by the patient or assigned doctor. */
     @Transactional
     public LesionLocationResponse createLesionLocation(CreateLesionLocationRequest request) {
         Long episodeId = parsePositiveId(request.getEpisodeId(), "episode_id");
         SkinLesionEpisode episode = requireEpisode(episodeId);
-        lesionOwnerCheck.assertCurrentPatientOwns(episode);
+        lesionOwnerCheck.assertCanEditEpisode(episode);
 
         String bodyLocation = requireBodyLocation(request.getBodyLocation());
         OnsetContext context = resolveOnsetContext(request.getOnsetContext(), request.getOtherOnsetContext());
@@ -181,7 +181,7 @@ public class LesionLocationService {
         Long id = parsePositiveId(rawId, "id");
         LesionLocation location = lesionLocationRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.LESION_LOCATION_NOT_FOUND));
-        lesionOwnerCheck.assertCurrentPatientOwns(requireEpisode(location.getSkinLesionEpisodeId()));
+        lesionOwnerCheck.assertCanEditEpisode(requireEpisode(location.getSkinLesionEpisodeId()));
         return location;
     }
 

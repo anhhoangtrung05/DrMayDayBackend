@@ -3,9 +3,11 @@ package com.example.drmayday.features.lesion.service;
 import com.example.drmayday.common.exception.AppException;
 import com.example.drmayday.common.exception.ErrorCode;
 import com.example.drmayday.common.security.UserPrincipal;
+import com.example.drmayday.entity.MedicalRecord;
 import com.example.drmayday.entity.Person;
 import com.example.drmayday.entity.SkinLesionEpisode;
 import com.example.drmayday.entity.UserAccount;
+import com.example.drmayday.repository.MedicalRecordRepository;
 import com.example.drmayday.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +39,7 @@ class LesionOwnerCheckTest {
     private static final long PERSON_ID = 7L;
 
     @Mock private UserAccountRepository userAccountRepository;
+    @Mock private MedicalRecordRepository medicalRecordRepository;
     @InjectMocks private LesionOwnerCheck ownerCheck;
 
     @BeforeEach
@@ -143,6 +146,129 @@ class LesionOwnerCheckTest {
 
             assertForbidden(() -> ownerCheck.assertCurrentPatientOwns(
                     SkinLesionEpisode.builder().patientId(PERSON_ID + 1).build()));
+        }
+    }
+
+    @Nested
+    @DisplayName("isDoctor")
+    class IsDoctor {
+
+        @ParameterizedTest(name = "{0} -> {1}")
+        @CsvSource({"bac_si, true", "doctor, true", "admin, false", "benh_nhan, false", "dieu_duong, false"})
+        @DisplayName("[Alternate Path] Chỉ nhận diện vai trò bác sĩ")
+        void recognizesDoctorRoles(String role, boolean expected) {
+            logIn(role);
+
+            assertEquals(expected, ownerCheck.isDoctor());
+        }
+    }
+
+    @Nested
+    @DisplayName("assertCanEditRecord")
+    class AssertCanEditRecord {
+
+        @Test
+        @DisplayName("[Happy Path] Bác sĩ phụ trách bệnh án được phép chỉnh sửa")
+        void acceptsAssignedDoctor() {
+            logIn("bac_si");
+            givenCaller();
+            MedicalRecord record = MedicalRecord.builder().patientId(99L).assignedDoctorId(PERSON_ID).build();
+
+            assertDoesNotThrow(() -> ownerCheck.assertCanEditRecord(record));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ khác hoặc hồ sơ chưa gán bác sĩ bị từ chối với DOCTOR_NOT_ASSIGNED")
+        void rejectsUnassignedDoctor() {
+            logIn("bac_si");
+            givenCaller();
+            MedicalRecord otherDoctor = MedicalRecord.builder().patientId(99L).assignedDoctorId(PERSON_ID + 1).build();
+            MedicalRecord unassigned = MedicalRecord.builder().patientId(99L).assignedDoctorId(null).build();
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditRecord(otherDoctor)).getErrorCode());
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditRecord(unassigned)).getErrorCode());
+        }
+
+        @Test
+        @DisplayName("[Exception Path] Bác sĩ thiếu tài khoản hoặc hồ sơ null bị từ chối với DOCTOR_NOT_ASSIGNED")
+        void rejectsMissingDoctorIdentityOrRecord() {
+            logIn("bac_si");
+            when(userAccountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.empty());
+            MedicalRecord record = MedicalRecord.builder().patientId(99L).assignedDoctorId(PERSON_ID).build();
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditRecord(record)).getErrorCode());
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditRecord(null)).getErrorCode());
+        }
+
+        @Test
+        @DisplayName("[Happy Path] Bệnh nhân chủ hồ sơ được phép chỉnh sửa; người khác bị từ chối")
+        void checksPatientOwner() {
+            givenCaller();
+            MedicalRecord own = MedicalRecord.builder().patientId(PERSON_ID).build();
+            MedicalRecord other = MedicalRecord.builder().patientId(PERSON_ID + 1).build();
+
+            assertDoesNotThrow(() -> ownerCheck.assertCanEditRecord(own));
+            assertForbidden(() -> ownerCheck.assertCanEditRecord(other));
+        }
+    }
+
+    @Nested
+    @DisplayName("assertCanEditEpisode")
+    class AssertCanEditEpisode {
+
+        @Test
+        @DisplayName("[Happy Path] Bác sĩ phụ trách hồ sơ gắn trực tiếp vào đợt tổn thương được phép chỉnh sửa")
+        void acceptsDoctorAssignedToLinkedRecord() {
+            logIn("bac_si");
+            givenCaller();
+            SkinLesionEpisode episode = SkinLesionEpisode.builder()
+                    .patientId(99L).chronicMedicalRecordId(12L).build();
+            when(medicalRecordRepository.findById(12L)).thenReturn(Optional.of(
+                    MedicalRecord.builder().medicalRecordId(12L).patientId(99L).assignedDoctorId(PERSON_ID).build()));
+
+            assertDoesNotThrow(() -> ownerCheck.assertCanEditEpisode(episode));
+        }
+
+        @Test
+        @DisplayName("[Alternate Path] Đợt tổn thương không gắn hồ sơ kiểm tra theo hồ sơ đang mở của bệnh nhân")
+        void fallsBackToActiveRecordWhenUnlinked() {
+            logIn("bac_si");
+            givenCaller();
+            SkinLesionEpisode episode = SkinLesionEpisode.builder()
+                    .patientId(99L).chronicMedicalRecordId(null).build();
+            when(medicalRecordRepository.findFirstByPatientIdAndStatusNotInOrderByMedicalRecordIdDesc(
+                    99L, java.util.Set.of("completed", "cancelled")))
+                    .thenReturn(Optional.of(MedicalRecord.builder()
+                            .medicalRecordId(15L).patientId(99L).assignedDoctorId(PERSON_ID).build()));
+
+            assertDoesNotThrow(() -> ownerCheck.assertCanEditEpisode(episode));
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Bác sĩ không phụ trách hoặc bệnh nhân không có hồ sơ đang mở bị từ chối")
+        void rejectsUnassignedOrMissingActiveRecord() {
+            logIn("bac_si");
+            givenCaller();
+            SkinLesionEpisode episode = SkinLesionEpisode.builder()
+                    .patientId(99L).chronicMedicalRecordId(null).build();
+            when(medicalRecordRepository.findFirstByPatientIdAndStatusNotInOrderByMedicalRecordIdDesc(
+                    99L, java.util.Set.of("completed", "cancelled")))
+                    .thenReturn(Optional.empty());
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditEpisode(episode)).getErrorCode());
+
+            when(medicalRecordRepository.findFirstByPatientIdAndStatusNotInOrderByMedicalRecordIdDesc(
+                    99L, java.util.Set.of("completed", "cancelled")))
+                    .thenReturn(Optional.of(MedicalRecord.builder()
+                            .medicalRecordId(15L).patientId(99L).assignedDoctorId(PERSON_ID + 1).build()));
+
+            assertEquals(ErrorCode.DOCTOR_NOT_ASSIGNED,
+                    assertThrows(AppException.class, () -> ownerCheck.assertCanEditEpisode(episode)).getErrorCode());
         }
     }
 

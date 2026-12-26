@@ -28,6 +28,8 @@ public class JwtTokenProvider {
     // Redis key prefixes
     private static final String BLACKLIST_KEY_PREFIX = "jwt:blacklist:";
     private static final String USER_VERSION_KEY_PREFIX = "jwt:user-version:";
+    private static final String SESSION_REPLACED_MESSAGE =
+            "Phiên đăng nhập đã hết hiệu lực do tài khoản được đăng nhập trên thiết bị khác hoặc mật khẩu đã thay đổi";
 
     private final SecretKey key;
     private final long accessTokenExpirationMs;
@@ -47,6 +49,11 @@ public class JwtTokenProvider {
         this.redisTemplate = redisTemplate;
     }
     public String generateToken(Long userId, Long personId, String username, String phoneNumber, String roleName) {
+        return generateToken(userId, personId, username, phoneNumber, roleName, getTokenVersion(userId));
+    }
+
+    public String generateToken(Long userId, Long personId, String username, String phoneNumber, String roleName,
+                                long tokenVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + accessTokenExpirationMs);
         String jti = UUID.randomUUID().toString();
@@ -60,7 +67,7 @@ public class JwtTokenProvider {
                 .claim("phone_number", phoneNumber)
                 .claim("role", roleName)
                 .claim("role_name", roleName)
-                .claim("tokenVersion", getTokenVersion(userId)) // Read the current version from Redis
+                .claim("tokenVersion", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiryDate);
         if (username != null) {
@@ -92,13 +99,23 @@ public class JwtTokenProvider {
         blacklistToken(jti, expiration);
     }
     public void invalidateUserTokens(Long userId) {
+        rotateUserTokenVersion(userId);
+    }
+
+    public long rotateUserTokenVersion(Long userId) {
         if (userId == null) {
             throw new AppException(ErrorCode.USER_NOT_AUTHENTICATED);
         }
 
         try {
             // Atomically increment the version in Redis, initializing it to 1 if it does not exist.
-            redisTemplate.opsForValue().increment(USER_VERSION_KEY_PREFIX + userId);
+            Long newVersion = redisTemplate.opsForValue().increment(USER_VERSION_KEY_PREFIX + userId);
+            if (newVersion == null) {
+                throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+            }
+            return newVersion;
+        } catch (AppException ex) {
+            throw ex;
         } catch (Exception ex) {
             log.error("Unable to update the token version in Redis for userId={}", userId, ex);
             throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
@@ -165,8 +182,8 @@ public class JwtTokenProvider {
         Object versionClaim = claims.get("tokenVersion");
         long tokenVersion = versionClaim instanceof Number number ? number.longValue() : 0L;
 
-        if (tokenVersion < getTokenVersion(userId)) {
-            throw new AppException(ErrorCode.TOKEN_INVALID);
+        if (tokenVersion != getTokenVersion(userId)) {
+            throw new AppException(ErrorCode.TOKEN_INVALID, SESSION_REPLACED_MESSAGE);
         }
     }
 
