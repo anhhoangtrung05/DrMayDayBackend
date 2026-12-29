@@ -322,7 +322,7 @@ class AttachmentServiceTest {
         void deleteAttachment_existingFile_deletesInOrder() {
             mockUserAccount(PATIENT_ID, PATIENT_ID);
             Attachment attachment = Attachment.builder().attachmentId(100L).medicalRecordId(RECORD_ID)
-                    .storagePath("attachments/test.jpg").build();
+                    .accountId(PATIENT_ID).storagePath("attachments/test.jpg").build();
             when(attachmentRepository.findById(100L)).thenReturn(Optional.of(attachment));
             MedicalRecord record = MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build();
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record));
@@ -364,11 +364,30 @@ class AttachmentServiceTest {
         }
 
         @Test
+        @DisplayName("[Unhappy Path] Forbids a patient from deleting a file the staff added to their own record")
+        void deleteAttachment_patientDeletesStaffFile_throwsForbidden() {
+            mockUserAccount(PATIENT_ID, PATIENT_ID);
+            Long doctorAccountId = PATIENT_ID + 1000;
+            MedicalRecord record = MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build();
+            when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record));
+
+            // A null uploader means the account was deleted, so nobody can show the file is the patient's.
+            for (Long uploader : java.util.Arrays.asList(doctorAccountId, null)) {
+                when(attachmentRepository.findById(100L)).thenReturn(Optional.of(Attachment.builder()
+                        .attachmentId(100L).medicalRecordId(RECORD_ID).accountId(uploader).build()));
+                assertEquals(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA, assertThrows(AppException.class, () ->
+                        attachmentService.deleteAttachment("100")).getErrorCode());
+            }
+            verify(attachmentRepository, never()).delete(any());
+            verifyNoInteractions(storageService);
+        }
+
+        @Test
         @DisplayName("[Exception Path] Preserves an attachment referenced by a lesion photo")
         void deleteAttachment_referencedFile_throwsConflict() {
             mockUserAccount(PATIENT_ID, PATIENT_ID);
             Attachment attachment = Attachment.builder().attachmentId(100L).medicalRecordId(RECORD_ID)
-                    .storagePath("attachments/used.jpg").build();
+                    .accountId(PATIENT_ID).storagePath("attachments/used.jpg").build();
             when(attachmentRepository.findById(100L)).thenReturn(Optional.of(attachment));
             MedicalRecord record = MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build();
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record));
@@ -385,7 +404,7 @@ class AttachmentServiceTest {
         void deleteAttachment_concurrentForeignKeyFailure_mapsConflict() {
             mockUserAccount(PATIENT_ID, PATIENT_ID);
             Attachment attachment = Attachment.builder().attachmentId(100L).medicalRecordId(RECORD_ID)
-                    .storagePath("attachments/used.jpg").build();
+                    .accountId(PATIENT_ID).storagePath("attachments/used.jpg").build();
             when(attachmentRepository.findById(100L)).thenReturn(Optional.of(attachment));
             MedicalRecord record = MedicalRecord.builder().medicalRecordId(RECORD_ID).patientId(PATIENT_ID).build();
             when(medicalRecordRepository.findById(RECORD_ID)).thenReturn(Optional.of(record));

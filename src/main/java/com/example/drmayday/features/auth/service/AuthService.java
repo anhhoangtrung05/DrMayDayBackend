@@ -184,6 +184,10 @@ public class AuthService {
      */
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Mật khẩu mới và mật khẩu xác nhận không khớp");
+        }
+
         String phoneNumber = request.phoneNumber().trim();
         UserAccount account = userAccountRepository.findByPerson_PhoneNumber(phoneNumber)
                 .orElseThrow(() -> new AppException(ErrorCode.PASSWORD_RESET_TOKEN_INVALID));
@@ -192,9 +196,6 @@ public class AuthService {
         String encodedResetToken = redisTemplate.opsForValue().get(resetTokenKey);
         if (encodedResetToken == null || !passwordEncoder.matches(request.resetToken(), encodedResetToken)) {
             throw new AppException(ErrorCode.PASSWORD_RESET_TOKEN_INVALID);
-        }
-        if (!request.newPassword().equals(request.confirmPassword())) {
-            throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE, "Mật khẩu mới và mật khẩu xác nhận không khớp");
         }
 
         account.setPasswordHash(passwordEncoder.encode(request.newPassword()));

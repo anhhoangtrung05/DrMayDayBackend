@@ -13,6 +13,10 @@ import java.util.Optional;
 public interface BranchRepository extends JpaRepository<Branch, Long> {
     Optional<Branch> findFirstByOrderByBranchIdAsc();
 
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndBranchIdNot(String name, Long branchId);
+
     default Page<Branch> searchBranches(Boolean active, String keyword, Pageable pageable) {
         String pattern = LikePatternUtils.toLowerContainsPattern(keyword);
         if (pattern == null) {

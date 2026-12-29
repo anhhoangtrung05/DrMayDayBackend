@@ -105,7 +105,14 @@ public class AdminService {
         }
         if (request.getDateOfBirth() != null) person.setBirthDate(request.getDateOfBirth());
         if (request.getGender() != null) person.setGender(request.getGender());
-        if (request.getPhoneNumber() != null) person.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) {
+            // Relatives without an account may share a phone number, but two accounts may not.
+            if (!request.getPhoneNumber().equals(person.getPhoneNumber())
+                    && userAccountRepository.existsByPerson_PersonId(personId)) {
+                requirePhoneUnusedByOtherAccounts(request.getPhoneNumber(), personId);
+            }
+            person.setPhoneNumber(request.getPhoneNumber());
+        }
         if (request.getProvinceCity() != null) person.setProvinceCity(request.getProvinceCity());
         if (request.getWardCommune() != null) person.setCommuneWard(request.getWardCommune());
         if (request.getStreetAddress() != null) person.setStreetAddress(request.getStreetAddress());
@@ -255,6 +262,13 @@ public class AdminService {
         return UpdatedAdminStaffResponse.from(employeeRepository.saveAndFlush(employee));
     }
 
+    /** Login and password recovery look accounts up by phone number, so accounts must not share one. */
+    private void requirePhoneUnusedByOtherAccounts(String phoneNumber, Long personId) {
+        if (userAccountRepository.existsByPerson_PhoneNumberAndPerson_PersonIdNot(phoneNumber, personId)) {
+            throw new AppException(ErrorCode.USER_PHONE_ALREADY_EXISTS);
+        }
+    }
+
     private Pageable pageable(int page, int pageSize, String sortProperty) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE);
@@ -287,6 +301,7 @@ public class AdminService {
         if (userAccountRepository.existsByPerson_PersonId(person.getPersonId())) {
             throw new AppException(ErrorCode.PERSON_ALREADY_HAS_USER_ACCOUNT);
         }
+        requirePhoneUnusedByOtherAccounts(person.getPhoneNumber(), person.getPersonId());
 
         Role role = roleRepository.findById(request.roleId())
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));

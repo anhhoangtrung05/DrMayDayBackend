@@ -49,6 +49,7 @@ public enum ErrorCode {
     CLINIC_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy phòng khám", HttpStatus.NOT_FOUND),
     BRANCH_HAS_DEPENDENCIES(StandardResponseCode.CONFLICT, "Chi nhánh vẫn còn phòng khám hoặc nhân viên", HttpStatus.CONFLICT),
     CLINIC_HAS_EXAM_SESSIONS(StandardResponseCode.CONFLICT, "Phòng khám đang có phiên khám", HttpStatus.CONFLICT),
+    BRANCH_NAME_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Tên chi nhánh đã tồn tại", HttpStatus.CONFLICT),
     CLINIC_NAME_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Tên phòng khám đã tồn tại trong chi nhánh này", HttpStatus.CONFLICT),
 
     // Authorization and role/permission errors

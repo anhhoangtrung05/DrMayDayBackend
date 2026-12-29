@@ -62,7 +62,7 @@ class RoleServiceTest {
         @Test
         @DisplayName("[Happy Path] Valid input — creates role with a database ID")
         void createRole_validRequest_returnsCreatedRole() {
-            when(roleRepository.existsByName("nurse")).thenReturn(false);
+            when(roleRepository.existsByNameIgnoreCase("nurse")).thenReturn(false);
             when(roleRepository.saveAndFlush(any(Role.class))).thenAnswer(invocation -> {
                 Role saved = invocation.getArgument(0);
                 saved.setRoleId(5L);
@@ -90,7 +90,7 @@ class RoleServiceTest {
         @Test
         @DisplayName("[Unhappy Path] Duplicate name or excessive length — rejects request")
         void createRole_invalidName_throwsClientError() {
-            when(roleRepository.existsByName("admin")).thenReturn(true);
+            when(roleRepository.existsByNameIgnoreCase("admin")).thenReturn(true);
             assertError(ErrorCode.ROLE_ALREADY_EXISTS, () -> roleService.createRole(
                     CreateRoleRequest.builder().roleName("admin").displayName("Admin").build()));
             assertError(ErrorCode.INVALID_PARAMETER_VALUE, () -> roleService.createRole(
@@ -100,7 +100,7 @@ class RoleServiceTest {
         @Test
         @DisplayName("[Exception Path] Concurrent unique-key violation — maps to 3107")
         void createRole_concurrentDuplicate_mapsToConflict() {
-            when(roleRepository.existsByName("nurse")).thenReturn(false);
+            when(roleRepository.existsByNameIgnoreCase("nurse")).thenReturn(false);
             when(roleRepository.saveAndFlush(any(Role.class))).thenThrow(
                     new DataIntegrityViolationException("uq_vai_tro_ten"));
             assertError(ErrorCode.ROLE_ALREADY_EXISTS, () -> roleService.createRole(
@@ -181,9 +181,9 @@ class RoleServiceTest {
             assertError(ErrorCode.ROLE_NOT_FOUND, () -> roleService.updateRole(3L, request));
 
             when(roleRepository.findById(3L)).thenReturn(Optional.of(role(3L, "doctor")));
-            when(roleRepository.findByName("admin")).thenReturn(Optional.of(role(4L, "admin")));
+            when(roleRepository.existsByNameIgnoreCaseAndRoleIdNot("Admin", 3L)).thenReturn(true);
             UpdateRoleRequest duplicate = new UpdateRoleRequest();
-            duplicate.setRoleName("admin");
+            duplicate.setRoleName("Admin");
             assertError(ErrorCode.ROLE_ALREADY_EXISTS, () -> roleService.updateRole(3L, duplicate));
         }
     }

@@ -148,6 +148,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1008` — Xác minh thất bại hoặc đã hết hạn.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Kiểm tra `new_password` khớp `confirm_password` trước (`1001`), sau đó mới kiểm tra mã khôi phục (`1008`).
   - Kiểm tra token đặt lại dùng một lần và cập nhật mật khẩu của tài khoản liên kết.
   - Controller gọi `AuthService.resetPassword(...)`.
   - Service thao tác với repository: `userAccountRepository.findByPerson_PhoneNumber(...)`, `userAccountRepository.save(...)`.
@@ -181,6 +182,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Phân quyền:** Người dùng đã xác thực; yêu cầu Bearer token trong Authorization. Quy tắc phương thức: `isAuthenticated()`.
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
+  - `1002` — Thiếu token hoặc token không hợp lệ (HTTP 401).
   - `1004` — Không tìm thấy tài nguyên.
   - `1007` — Thông tin đăng nhập không hợp lệ.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
@@ -370,8 +372,10 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
   - `1004` — Không tìm thấy tài nguyên.
+  - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `phone_number` mới đang thuộc về tài khoản khác.
   - Cập nhật thông tin cá nhân của cá nhân liên kết với tài khoản đã xác thực.
   - Controller gọi `ProfileService.updatePersonProfile(...)`.
   - Service thao tác với repository: `personRepository.save(...)`, `userAccountRepository.findById(...)`.
@@ -907,7 +911,9 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
   - `1004` — Không tìm thấy tài nguyên.
+  - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `phone_number` mới đang thuộc về tài khoản khác. Người chưa có tài khoản vẫn được dùng chung số.
   - Cập nhật được cung cấp cá nhân trường mà không changing cá nhân ID.
   - Controller gọi `AdminService.updatePerson(...)`.
   - Service thao tác với repository: `personRepository.findById(...)`, `personRepository.saveAndFlush(...)`.
@@ -951,6 +957,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1004` — Không tìm thấy tài nguyên.
   - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu số điện thoại của người này đang thuộc về tài khoản khác.
   - Tạo tài khoản cho hiện có cá nhân mà không creating mới cá nhân hồ sơ.
   - Controller gọi `AdminService.createUser(...)`.
   - Service thao tác với repository: `personRepository.findById(...)`, `roleRepository.findById(...)`, `userAccountRepository.existsByPerson_PersonId(...)`, `userAccountRepository.existsByUsernameIgnoreCase(...)`, `userAccountRepository.saveAndFlush(...)`.
@@ -1488,6 +1495,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1001` — Yêu cầu không hợp lệ.
   - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `role_name` trùng vai trò khác, không phân biệt chữ hoa/thường.
   - Tạo mới vai trò.
   - Controller gọi `RoleService.createRole(...)`.
   - Service thao tác với repository: `roleRepository.existsByName(...)`, `roleRepository.saveAndFlush(...)`.
@@ -1600,6 +1608,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1004` — Không tìm thấy tài nguyên.
   - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `role_name` trùng vai trò khác, không phân biệt chữ hoa/thường.
   - Partially cập nhật vai trò.
   - Controller gọi `RoleService.updateRole(...)`.
   - Service thao tác với repository: `roleRepository.findById(...)`, `roleRepository.findByName(...)`, `roleRepository.saveAndFlush(...)`.
@@ -1774,7 +1783,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Hành vi backend và cơ sở dữ liệu:**
   - Thay thế các quyền được gán cho vai trò.
   - Controller gọi `RolePermissionService.setRolePermissions(...)`.
-  - Service thao tác với repository: `permissionRepository.findAllById(...)`, `rolePermissionRepository.currentDatabaseTime(...)`, `rolePermissionRepository.deleteByRoleId(...)`, `rolePermissionRepository.findLatestAssignedAtByRoleId(...)`, `rolePermissionRepository.flush(...)`, `rolePermissionRepository.saveAll(...)`, `roleRepository.findById(...)`.
+  - Service thao tác với repository: `permissionRepository.findAllById(...)`, `rolePermissionRepository.deleteByRoleId(...)`, `rolePermissionRepository.findLatestAssignedAtByRoleId(...)`, `rolePermissionRepository.flush(...)`, `rolePermissionRepository.saveAll(...)`, `roleRepository.findById(...)`.
   - Phương thức service chạy trong transaction.
 - **Kiểm thử:**
   - **[Happy Path]** Kiểm thử thao tác quyền của vai trò với yêu cầu hợp lệ.
@@ -1801,9 +1810,10 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `data`: `RolePermissionsResponse`.
     - `role_id`: integer.
     - `permissions`: `[RolePermissionItemResponse] (fields: permission_id: integer; permission_name: string; permission_group: string; description: string; assigned_at: string; assigned_by_person_id: integer)`.
-- **Phân quyền:** Người dùng đã xác thực (SecurityConfig yêu cầu Bearer token hợp lệ).
+- **Phân quyền:** Người dùng đã xác thực (SecurityConfig yêu cầu Bearer token hợp lệ). Quy tắc phương thức: `hasRole('ADMIN')`.
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
+  - `1003` — Không được phép truy cập.
   - `1004` — Không tìm thấy tài nguyên.
 - **Hành vi backend và cơ sở dữ liệu:**
   - Liệt kê assigned permissions và assignment siêu dữ liệu.
@@ -1876,8 +1886,10 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Phân quyền:** Người dùng đã xác thực; POST/PUT/DELETE yêu cầu vai trò ADMIN (SecurityConfig). Quy tắc phương thức: `hasRole('ADMIN')`.
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
+  - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `branch_name` trùng chi nhánh khác, không phân biệt chữ hoa/thường.
   - Thêm chi nhánh mới vào hệ thống.
   - Controller gọi `BranchService.createBranch(...)`.
   - Service thao tác với repository: `branchRepository.saveAndFlush(...)`.
@@ -1993,8 +2005,10 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
   - `1004` — Không tìm thấy tài nguyên.
+  - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu `branch_name` trùng chi nhánh khác, không phân biệt chữ hoa/thường.
   - Cập nhật chi tiết of hiện có chi nhánh.
   - Controller gọi `BranchService.updateBranch(...)`.
   - Service thao tác với repository: `branchRepository.findById(...)`, `branchRepository.saveAndFlush(...)`.
@@ -6296,6 +6310,7 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
   - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
   - `1012` — Lỗi máy chủ nội bộ không mong đợi.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Bệnh nhân chỉ xóa được tệp do chính mình tải lên; tệp do nhân viên tải lên trả `1003`.
   - Chỉ xóa tệp đính kèm chưa được sử dụng; sau khi xóa siêu dữ liệu, xóa đối tượng lưu trữ tương ứng.
   - Controller gọi `AttachmentService.deleteAttachment(...)`.
   - Service thao tác với repository: `attachmentRepository.delete(...)`, `attachmentRepository.findById(...)`, `attachmentRepository.flush(...)`, `lesionPhotoRepository.existsByAttachmentId(...)`, `medicalRecordRepository.findById(...)`, `userAccountRepository.findById(...)`.

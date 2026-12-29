@@ -90,7 +90,14 @@ public class ProfileService {
             person.setGender(request.getGender());
         }
         if (request.getPhoneNumber() != null) {
-            person.setPhoneNumber(request.getPhoneNumber().trim());
+            String phoneNumber = request.getPhoneNumber().trim();
+            // Login and password recovery look accounts up by phone number, so accounts must not share one.
+            if (!phoneNumber.equals(person.getPhoneNumber())
+                    && userAccountRepository.existsByPerson_PhoneNumberAndPerson_PersonIdNot(
+                            phoneNumber, person.getPersonId())) {
+                throw new AppException(ErrorCode.USER_PHONE_ALREADY_EXISTS);
+            }
+            person.setPhoneNumber(phoneNumber);
         }
         if (request.getProvinceCity() != null) {
             person.setProvinceCity(request.getProvinceCity().trim());
