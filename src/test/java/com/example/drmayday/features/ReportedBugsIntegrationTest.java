@@ -185,6 +185,25 @@ class ReportedBugsIntegrationTest {
     }
 
     @Test
+    @DisplayName("[Unhappy Path] Admin tạo lại đúng một người bị từ chối; người thân chung số vẫn tạo được")
+    void createPerson_samePersonTwice_isConflict() throws Exception {
+        String phone = newPhone();
+        createPerson(phone, "Nguyễn Thị Mẹ", "1990-01-02").andExpect(status().isCreated());
+        createPerson(phone, " nguyễn thị mẹ ", "1990-01-02")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("1005"));
+        createPerson(phone, "Nguyễn Thị Mẹ", null).andExpect(status().isConflict());
+
+        createPerson(phone, "Nguyễn Văn Con", "2015-03-04").andExpect(status().isCreated());
+        createPerson(phone, "Nguyễn Thị Mẹ", "2016-03-04").andExpect(status().isCreated());
+        createPerson(newPhone(), "Nguyễn Thị Mẹ", "1990-01-02").andExpect(status().isCreated());
+    }
+
+    private ResultActions createPerson(String phone, String name, String birthDate) throws Exception {
+        return send(post("/api/v1/admin/persons"), admin, "{\"full_name\":\"" + name + "\",\"phone_number\":\"" + phone
+                + "\",\"date_of_birth\":" + (birthDate == null ? "null" : "\"" + birthDate + "\"") + "}");
+    }
+
+    @Test
     @DisplayName("[Unhappy Path] Tên vai trò trùng chỉ khác chữ hoa/thường bị từ chối")
     void roleName_differingOnlyInCase_isConflict() throws Exception {
         long role = givenRole();

@@ -791,7 +791,9 @@ Mọi phản hồi dùng envelope `BaseResponse`: `code` (string, 4 chữ số),
 - **Phân quyền:** Yêu cầu vai trò ADMIN (SecurityConfig).
 - **Mã lỗi:**
   - `1001` — Yêu cầu không hợp lệ.
+  - `1005` — Xung đột với trạng thái hoặc ràng buộc hiện tại.
 - **Hành vi backend và cơ sở dữ liệu:**
+  - Từ chối (`1005`) nếu đã có người trùng số điện thoại, họ tên và ngày sinh; không gửi ngày sinh thì chỉ cần trùng số điện thoại và họ tên. Người thân khác tên hoặc khác ngày sinh vẫn được dùng chung số.
   - Tạo hồ sơ cá nhân; mã định danh do cơ sở dữ liệu sinh, không tạo tài khoản hoặc hồ sơ bệnh nhân/nhân viên.
   - Controller gọi `AdminService.createPerson(...)`.
   - Service thao tác với repository: `personRepository.saveAndFlush(...)`.

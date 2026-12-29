@@ -43,6 +43,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.function.Function;
@@ -342,9 +343,12 @@ public class AdminService {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER);
         }
 
+        String fullName = request.fullName().trim();
+        requireNewPerson(request.phoneNumber(), fullName, request.dateOfBirth());
+
         OffsetDateTime now = OffsetDateTime.now();
         Person person = Person.builder()
-                .fullName(request.fullName().trim())
+                .fullName(fullName)
                 .phoneNumber(request.phoneNumber())
                 .birthDate(request.dateOfBirth())
                 .gender(request.gender())
@@ -355,6 +359,20 @@ public class AdminService {
                 .updatedAt(now)
                 .build();
         return PersonProfileResponse.from(personRepository.saveAndFlush(person));
+    }
+
+    /**
+     * Relatives may share a phone number, so only the same phone, name, and birth date mean the same person.
+     * Without a birth date in the request, the same phone and name are enough.
+     */
+    private void requireNewPerson(String phoneNumber, String fullName, LocalDate birthDate) {
+        personRepository.findByPhoneNumberAndFullNameIgnoreCase(phoneNumber, fullName).stream()
+                .filter(existing -> birthDate == null || birthDate.equals(existing.getBirthDate()))
+                .findFirst()
+                .ifPresent(existing -> {
+                    throw new AppException(ErrorCode.PERSON_ALREADY_EXISTS,
+                            "Người này đã tồn tại (person_id " + existing.getPersonId() + ")");
+                });
     }
 
     /** ADMIN_CREATE_PATIENT - Creates a patient record for an existing person; the person ID is also the patient record's primary key. */
