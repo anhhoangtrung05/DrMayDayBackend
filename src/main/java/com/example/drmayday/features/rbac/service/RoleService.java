@@ -47,7 +47,8 @@ public class RoleService {
         String displayName = request.getDisplayName().trim();
         validateRoleName(roleName);
         validateDisplayName(displayName);
-        if (roleRepository.existsByName(roleName)) {
+        // Authorities ignore letter case, so a role named "ADMIN" would carry the rights of "admin".
+        if (roleRepository.existsByNameIgnoreCase(roleName)) {
             throw new AppException(ErrorCode.ROLE_ALREADY_EXISTS);
         }
 
@@ -102,11 +103,9 @@ public class RoleService {
         if (request.getRoleName() != null) {
             String roleName = request.getRoleName().trim();
             validateRoleName(roleName);
-            roleRepository.findByName(roleName)
-                    .filter(existing -> !existing.getRoleId().equals(roleId))
-                    .ifPresent(existing -> {
-                        throw new AppException(ErrorCode.ROLE_ALREADY_EXISTS);
-                    });
+            if (roleRepository.existsByNameIgnoreCaseAndRoleIdNot(roleName, roleId)) {
+                throw new AppException(ErrorCode.ROLE_ALREADY_EXISTS);
+            }
             role.setName(roleName);
         }
         if (request.getDisplayName() != null) {

@@ -45,8 +45,13 @@ public class BranchService {
     @Transactional
     public BranchResponse createBranch(CreateBranchRequest req) {
         log.info("Admin creates a new branch");
+        String branchName = req.getBranchName().trim();
+        branchRepository.lockBranchNames();
+        if (branchRepository.existsByNameIgnoreCase(branchName)) {
+            throw new AppException(ErrorCode.BRANCH_NAME_ALREADY_EXISTS);
+        }
         Branch branch = Branch.builder()
-                .name(req.getBranchName().trim())
+                .name(branchName)
                 .address(req.getAddress().trim())
                 .phoneNumber(normalizePhone(req.getPhoneNumber()))
                 .active(req.getActive() == null || req.getActive())
@@ -89,7 +94,14 @@ public class BranchService {
             if (req.getBranchName().isBlank()) {
                 throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE);
             }
-            branch.setName(req.getBranchName().trim());
+            String branchName = req.getBranchName().trim();
+            if (!branchName.equals(branch.getName())) {
+                branchRepository.lockBranchNames();
+                if (branchRepository.existsByNameIgnoreCaseAndBranchIdNot(branchName, id)) {
+                    throw new AppException(ErrorCode.BRANCH_NAME_ALREADY_EXISTS);
+                }
+            }
+            branch.setName(branchName);
         }
         if (req.getAddress() != null) {
             if (req.getAddress().isBlank()) {

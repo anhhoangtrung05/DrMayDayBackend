@@ -13,6 +13,17 @@ import java.util.Optional;
 public interface BranchRepository extends JpaRepository<Branch, Long> {
     Optional<Branch> findFirstByOrderByBranchIdAsc();
 
+    /**
+     * Makes transactions that set a branch name run one at a time, until each commits or rolls back. The table has
+     * no UNIQUE on the name, so without this, concurrent requests all pass the duplicate check. Call it before the check.
+     */
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtext('chinhanh.ten_chi_nhanh'))", nativeQuery = true)
+    Integer lockBranchNames();
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndBranchIdNot(String name, Long branchId);
+
     default Page<Branch> searchBranches(Boolean active, String keyword, Pageable pageable) {
         String pattern = LikePatternUtils.toLowerContainsPattern(keyword);
         if (pattern == null) {

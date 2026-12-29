@@ -20,6 +20,8 @@ public interface PersonRepository extends JpaRepository<Person, Long> {
 
     boolean existsByPhoneNumber(String phoneNumber);
 
+    List<Person> findByPhoneNumberAndFullNameIgnoreCase(String phoneNumber, String fullName);
+
     default Page<Person> searchAdminPersons(String keyword, Pageable pageable) {
         String pattern = LikePatternUtils.toLowerContainsPattern(keyword);
         if (pattern == null) {

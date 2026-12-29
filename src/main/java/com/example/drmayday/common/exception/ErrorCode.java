@@ -38,6 +38,7 @@ public enum ErrorCode {
     USER_ACCOUNT_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy tài khoản người dùng", HttpStatus.NOT_FOUND),
     PATIENT_ROLE_NOT_CONFIGURED(StandardResponseCode.INTERNAL_ERROR, "Hệ thống chưa cấu hình vai trò bệnh nhân", HttpStatus.INTERNAL_SERVER_ERROR),
     PATIENT_HIS_CODE_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Mã HIS bệnh nhân đã tồn tại", HttpStatus.CONFLICT),
+    PERSON_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Người này đã tồn tại", HttpStatus.CONFLICT),
     PERSON_ALREADY_HAS_USER_ACCOUNT(StandardResponseCode.CONFLICT, "Người đã có tài khoản", HttpStatus.CONFLICT),
     PERSON_ALREADY_REGISTERED_AS_PATIENT(StandardResponseCode.CONFLICT, "Người đã có hồ sơ bệnh nhân", HttpStatus.CONFLICT),
     PERSON_ALREADY_REGISTERED_AS_EMPLOYEE(StandardResponseCode.CONFLICT, "Người đã có hồ sơ nhân viên", HttpStatus.CONFLICT),
@@ -49,6 +50,7 @@ public enum ErrorCode {
     CLINIC_NOT_FOUND(StandardResponseCode.RESOURCE_NOT_FOUND, "Không tìm thấy phòng khám", HttpStatus.NOT_FOUND),
     BRANCH_HAS_DEPENDENCIES(StandardResponseCode.CONFLICT, "Chi nhánh vẫn còn phòng khám hoặc nhân viên", HttpStatus.CONFLICT),
     CLINIC_HAS_EXAM_SESSIONS(StandardResponseCode.CONFLICT, "Phòng khám đang có phiên khám", HttpStatus.CONFLICT),
+    BRANCH_NAME_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Tên chi nhánh đã tồn tại", HttpStatus.CONFLICT),
     CLINIC_NAME_ALREADY_EXISTS(StandardResponseCode.CONFLICT, "Tên phòng khám đã tồn tại trong chi nhánh này", HttpStatus.CONFLICT),
 
     // Authorization and role/permission errors

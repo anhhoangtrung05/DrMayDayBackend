@@ -86,12 +86,12 @@ class RolePermissionServiceTest {
         @DisplayName("[Alternate Path] Empty permission IDs — clears all assignments")
         void setRolePermissions_emptyRequest_clearsAssignments() {
             when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.of(role()));
-            when(rolePermissionRepository.currentDatabaseTime()).thenReturn(OffsetDateTime.now());
             AssignedRolePermissionsResponse response = rolePermissionService.setRolePermissions(
                     ROLE_ID, SetRolePermissionsRequest.builder().permissionIds(List.of()).build(), null);
             verify(rolePermissionRepository).deleteByRoleId(ROLE_ID);
             verify(rolePermissionRepository, never()).saveAll(any());
             assertThat(response.permissionIds()).isEmpty();
+            assertThat(response.assignedAt()).isNotNull();
         }
 
         @Test

@@ -27,8 +27,8 @@ public interface DailyUasLogRepository extends JpaRepository<DailyUasLog, Long> 
                                                        @Param("dayStatus") String dayStatus);
 
     @Query("SELECT d FROM DailyUasLog d WHERE d.patientId = :patientId "
-            + "AND (:fromDate IS NULL OR d.scoreDate >= :fromDate) "
-            + "AND (:toDate IS NULL OR d.scoreDate <= :toDate) "
+            + "AND (CAST(:fromDate AS LocalDate) IS NULL OR d.scoreDate >= :fromDate) "
+            + "AND (CAST(:toDate AS LocalDate) IS NULL OR d.scoreDate <= :toDate) "
             + "AND (:cycleId IS NULL OR d.trackingCycleId = :cycleId) "
             + "ORDER BY d.scoreDate DESC, d.dailyUasLogId DESC")
     List<DailyUasLog> findByPatientIdFiltered(@Param("patientId") Long patientId,

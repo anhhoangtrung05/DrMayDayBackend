@@ -15,6 +15,10 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 
     boolean existsByName(String name);
 
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndRoleIdNot(String name, Long roleId);
+
     default Page<Role> searchRoles(String keyword, Pageable pageable) {
         String pattern = LikePatternUtils.toLowerContainsPattern(keyword);
         if (pattern == null) {

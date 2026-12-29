@@ -72,6 +72,14 @@ class BranchServiceTest {
     @DisplayName("TOPOLOGY_CREATE_BRANCH")
     class CreateBranch {
         @Test
+        @DisplayName("[Unhappy Path] Name already used — returns conflict")
+        void createBranch_duplicateName_returnsConflict() {
+            when(branchRepository.existsByNameIgnoreCase("North clinic")).thenReturn(true);
+            assertError(ErrorCode.BRANCH_NAME_ALREADY_EXISTS, () -> service.createBranch(createRequest()));
+            verify(branchRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
         @DisplayName("[Happy Path] Valid request — creates branch with normalized values")
         void createBranch_validRequest_persistsBranch() {
             when(branchRepository.saveAndFlush(any(Branch.class))).thenAnswer(invocation -> {
@@ -222,6 +230,22 @@ class BranchServiceTest {
             assertError(ErrorCode.MISSING_REQUIRED_PARAMETER,
                     () -> service.updateBranch(7L, new UpdateBranchRequest()));
             verify(branchRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("[Unhappy Path] Name used by another branch — returns conflict; own unchanged name is accepted")
+        void updateBranch_duplicateName_returnsConflict() {
+            when(branchRepository.findById(7L)).thenReturn(Optional.of(branch(7L)));
+            when(branchRepository.existsByNameIgnoreCaseAndBranchIdNot("Other", 7L)).thenReturn(true);
+            UpdateBranchRequest duplicate = new UpdateBranchRequest();
+            duplicate.setBranchName(" Other ");
+            assertError(ErrorCode.BRANCH_NAME_ALREADY_EXISTS, () -> service.updateBranch(7L, duplicate));
+            verify(branchRepository, never()).saveAndFlush(any());
+
+            when(branchRepository.saveAndFlush(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            UpdateBranchRequest unchanged = new UpdateBranchRequest();
+            unchanged.setBranchName("Central clinic");
+            assertThat(service.updateBranch(7L, unchanged).getBranchName()).isEqualTo("Central clinic");
         }
 
         @Test

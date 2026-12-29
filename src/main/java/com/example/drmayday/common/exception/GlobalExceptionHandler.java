@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -15,12 +16,14 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -214,6 +217,26 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ErrorCode.MISSING_REQUIRED_PARAMETER.getHttpStatus())
                 .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER, ErrorDetail.fieldErrors(
                         List.of(new ErrorDetail.FieldViolation(ex.getParameterName(), "required")))));
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<BaseResponse<ErrorDetail>> handleMissingRequestHeaderException(MissingRequestHeaderException ex) {
+        log.warn("Missing request header: {}", ex.getHeaderName());
+        if (HttpHeaders.AUTHORIZATION.equalsIgnoreCase(ex.getHeaderName())) {
+            return ResponseEntity.status(ErrorCode.USER_NOT_AUTHENTICATED.getHttpStatus())
+                    .body(BaseResponse.error(ErrorCode.USER_NOT_AUTHENTICATED));
+        }
+        return ResponseEntity.status(ErrorCode.MISSING_REQUIRED_PARAMETER.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.MISSING_REQUIRED_PARAMETER, ErrorDetail.fieldErrors(
+                        List.of(new ErrorDetail.FieldViolation(ex.getHeaderName(), "required")))));
+    }
+
+    /** No controller matches the URL, so Spring falls back to static resources and finds nothing. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<BaseResponse<ErrorDetail>> handleNoResourceFoundException(NoResourceFoundException ex) {
+        log.warn("No endpoint found: {} {}", ex.getHttpMethod(), ex.getResourcePath());
+        return ResponseEntity.status(ErrorCode.RESOURCE_NOT_FOUND.getHttpStatus())
+                .body(BaseResponse.error(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
     @ExceptionHandler({DataAccessException.class, SQLException.class})

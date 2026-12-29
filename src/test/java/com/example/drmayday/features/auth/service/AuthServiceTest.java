@@ -621,16 +621,14 @@ class AuthServiceTest {
         @Test
         @DisplayName("[Unhappy Path] Reset password mismatched confirmation throws invalid parameter value")
         void resetPassword_mismatched_confirmation_throws_invalid_parameter_value() {
-            UserAccount account = account(true);
-            stubResetPasswordAccount(account);
-            stubValidResetCode();
-
             assertAppException(
                     ErrorCode.INVALID_PARAMETER_VALUE,
                     () -> authService.resetPassword(new ResetPasswordRequest(
                             PHONE, "123456", "new-password", "different-password"))
             );
 
+            // Checked before the code, so a typo neither needs nor reveals a valid code.
+            verify(redisTemplate, never()).opsForValue();
             verify(passwordEncoder, never()).encode(anyString());
             verify(userAccountRepository, never()).save(any(UserAccount.class));
             verify(redisTemplate, never()).delete(RESET_TOKEN_KEY);

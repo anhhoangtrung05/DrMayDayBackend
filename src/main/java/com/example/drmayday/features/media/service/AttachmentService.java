@@ -132,6 +132,7 @@ public class AttachmentService {
 
         UserAccount callerAccount = resolveCallerAccount();
         checkRecordAccess(record, callerAccount);
+        checkPatientOwnsUpload(attachment, callerAccount);
         writeGuard.requireWriteAccess(record);
 
         if (lesionPhotoRepository.existsByAttachmentId(attachmentId)) {
@@ -187,10 +188,24 @@ public class AttachmentService {
         return userAccountRepository.findById(currentUserId).orElse(null);
     }
 
-    private void checkRecordAccess(MedicalRecord record, UserAccount callerAccount) {
-        boolean isPrivileged = SecurityUtils.hasRole("DOCTOR") || SecurityUtils.hasRole("BAC_SI")
+    /** Patients may delete only the files they uploaded; files added by staff belong to the record. */
+    private void checkPatientOwnsUpload(Attachment attachment, UserAccount callerAccount) {
+        if (isStaff()) {
+            return;
+        }
+        if (callerAccount == null || !callerAccount.getAccountId().equals(attachment.getAccountId())) {
+            throw new AppException(ErrorCode.CANNOT_ACCESS_ANOTHER_USER_DATA,
+                    "Chỉ được xóa tệp do chính bạn tải lên");
+        }
+    }
+
+    private boolean isStaff() {
+        return SecurityUtils.hasRole("DOCTOR") || SecurityUtils.hasRole("BAC_SI")
                 || SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("QUAN_TRI");
-        if (isPrivileged) {
+    }
+
+    private void checkRecordAccess(MedicalRecord record, UserAccount callerAccount) {
+        if (isStaff()) {
             return;
         }
 

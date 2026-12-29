@@ -15,8 +15,8 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
            "(:medicalRecordId IS NULL OR p.medicalRecordId = :medicalRecordId) AND " +
            "(:medicalVisitId IS NULL OR p.medicalVisitId = :medicalVisitId) AND " +
            "(:status IS NULL OR p.prescriptionStatus = :status) AND " +
-           "(:prescribedFrom IS NULL OR p.prescriptionDate >= :prescribedFrom) AND " +
-           "(:prescribedTo IS NULL OR p.prescriptionDate <= :prescribedTo) AND " +
+           "(CAST(:prescribedFrom AS LocalDate) IS NULL OR p.prescriptionDate >= :prescribedFrom) AND " +
+           "(CAST(:prescribedTo AS LocalDate) IS NULL OR p.prescriptionDate <= :prescribedTo) AND " +
            "(:patientId IS NULL OR p.medicalRecord.patientId = :patientId)")
     Page<Prescription> findFiltered(@Param("medicalRecordId") Long medicalRecordId,
                                     @Param("medicalVisitId") Long medicalVisitId,

@@ -43,6 +43,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.function.Function;
@@ -105,7 +106,14 @@ public class AdminService {
         }
         if (request.getDateOfBirth() != null) person.setBirthDate(request.getDateOfBirth());
         if (request.getGender() != null) person.setGender(request.getGender());
-        if (request.getPhoneNumber() != null) person.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) {
+            // Relatives without an account may share a phone number, but two accounts may not.
+            if (!request.getPhoneNumber().equals(person.getPhoneNumber())
+                    && userAccountRepository.existsByPerson_PersonId(personId)) {
+                requirePhoneUnusedByOtherAccounts(request.getPhoneNumber(), personId);
+            }
+            person.setPhoneNumber(request.getPhoneNumber());
+        }
         if (request.getProvinceCity() != null) person.setProvinceCity(request.getProvinceCity());
         if (request.getWardCommune() != null) person.setCommuneWard(request.getWardCommune());
         if (request.getStreetAddress() != null) person.setStreetAddress(request.getStreetAddress());
@@ -255,6 +263,13 @@ public class AdminService {
         return UpdatedAdminStaffResponse.from(employeeRepository.saveAndFlush(employee));
     }
 
+    /** Login and password recovery look accounts up by phone number, so accounts must not share one. */
+    private void requirePhoneUnusedByOtherAccounts(String phoneNumber, Long personId) {
+        if (userAccountRepository.existsByPerson_PhoneNumberAndPerson_PersonIdNot(phoneNumber, personId)) {
+            throw new AppException(ErrorCode.USER_PHONE_ALREADY_EXISTS);
+        }
+    }
+
     private Pageable pageable(int page, int pageSize, String sortProperty) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
             throw new AppException(ErrorCode.INVALID_PARAMETER_VALUE);
@@ -287,6 +302,7 @@ public class AdminService {
         if (userAccountRepository.existsByPerson_PersonId(person.getPersonId())) {
             throw new AppException(ErrorCode.PERSON_ALREADY_HAS_USER_ACCOUNT);
         }
+        requirePhoneUnusedByOtherAccounts(person.getPhoneNumber(), person.getPersonId());
 
         Role role = roleRepository.findById(request.roleId())
                 .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
@@ -327,9 +343,12 @@ public class AdminService {
             throw new AppException(ErrorCode.MISSING_REQUIRED_PARAMETER);
         }
 
+        String fullName = request.fullName().trim();
+        requireNewPerson(request.phoneNumber(), fullName, request.dateOfBirth());
+
         OffsetDateTime now = OffsetDateTime.now();
         Person person = Person.builder()
-                .fullName(request.fullName().trim())
+                .fullName(fullName)
                 .phoneNumber(request.phoneNumber())
                 .birthDate(request.dateOfBirth())
                 .gender(request.gender())
@@ -340,6 +359,20 @@ public class AdminService {
                 .updatedAt(now)
                 .build();
         return PersonProfileResponse.from(personRepository.saveAndFlush(person));
+    }
+
+    /**
+     * Relatives may share a phone number, so only the same phone, name, and birth date mean the same person.
+     * Without a birth date in the request, the same phone and name are enough.
+     */
+    private void requireNewPerson(String phoneNumber, String fullName, LocalDate birthDate) {
+        personRepository.findByPhoneNumberAndFullNameIgnoreCase(phoneNumber, fullName).stream()
+                .filter(existing -> birthDate == null || birthDate.equals(existing.getBirthDate()))
+                .findFirst()
+                .ifPresent(existing -> {
+                    throw new AppException(ErrorCode.PERSON_ALREADY_EXISTS,
+                            "Người này đã tồn tại (person_id " + existing.getPersonId() + ")");
+                });
     }
 
     /** ADMIN_CREATE_PATIENT - Creates a patient record for an existing person; the person ID is also the patient record's primary key. */

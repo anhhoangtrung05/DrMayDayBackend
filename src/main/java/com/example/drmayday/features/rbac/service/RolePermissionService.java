@@ -62,7 +62,7 @@ public class RolePermissionService {
             rolePermissionRepository.flush();
             assignedAt = rolePermissionRepository.findLatestAssignedAtByRoleId(roleId);
         } else {
-            assignedAt = rolePermissionRepository.currentDatabaseTime();
+            assignedAt = OffsetDateTime.now();
         }
         if (assignedAt == null) {
             throw new IllegalStateException("Database did not return role-permission assignment time");
